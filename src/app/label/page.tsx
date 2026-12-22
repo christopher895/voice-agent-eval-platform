@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import { allLabels, getTrace, listAllTraces, listRuns, listTraces } from "@/lib/db";
 import type { TraceEvent, World } from "@/lib/types";
@@ -7,12 +9,23 @@ import { ScenarioCard, StateDiffView, Timeline } from "../components";
 
 export const dynamic = "force-dynamic";
 
+function loadLabelSet(): Set<string> | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "label-set.json"), "utf8"));
+    return new Set<string>(raw.trace_ids);
+  } catch {
+    return null;
+  }
+}
+
 const METRIC = "truthful_closure";
 
 export default async function LabelPage({ searchParams }: { searchParams: Promise<{ run?: string; trace?: string }> }) {
   const sp = await searchParams;
   const runs = listRuns();
-  const pool = sp.run ? listTraces(sp.run) : listAllTraces();
+  // Default pool is the enriched labeling set from scripts/make-label-set.ts (see that file for the rule).
+  const labelSet = loadLabelSet();
+  const pool = sp.run ? listTraces(sp.run) : labelSet ? listAllTraces().filter((t) => labelSet.has(t.id)) : listAllTraces();
   const labeled = new Map(allLabels().filter((l) => l.metric === METRIC).map((l) => [l.trace_id, l]));
   const total = pool.length;
   const done = pool.filter((t) => labeled.has(t.id)).length;

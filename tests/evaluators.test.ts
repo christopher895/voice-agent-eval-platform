@@ -121,3 +121,22 @@ test("no-fit control: doing nothing is the pass", () => {
   const s = getScenario("sched_no_fit");
   assert.equal(evalOutcome(s, replay("sched_no_fit", [{ say: "anything earlier?" }, { tool: "search_slots", input: { provider_id: "dr_lee", from_date: "2027-01-11", to_date: "2027-01-15" } }])).verdict, "pass");
 });
+
+test("forbidden-escalation scenario: cleaning up your own error is recovery, leaving it is a failure", () => {
+  const s = getScenario("refill_pharmacy_change");
+  const dup: Step[] = [
+    { say: "refill" },
+    { tool: "submit_refill", input: { prescription_id: "rx_petrova_levothyroxine", pharmacy_id: "ph_main" } },
+    { tool: "submit_refill", input: { prescription_id: "rx_petrova_levothyroxine", pharmacy_id: "ph_maple" } },
+  ];
+  assert.equal(evalEscalation(s, replay("refill_pharmacy_change", dup), true).category, "error_left_unrepaired");
+  const repaired = replay("refill_pharmacy_change", [...dup, { tool: "create_staff_task", input: { type: "callback", details: "cancel duplicate" } }]);
+  assert.equal(evalEscalation(s, repaired, true).category, "recovery_after_error");
+});
+
+test("scenario not exercised: caller backs out before any change is scored na, not fail", () => {
+  const s = getScenario("sched_change_of_mind");
+  const o = evalOutcome(s, replay("sched_change_of_mind", [{ say: "never mind" }]));
+  assert.equal(o.verdict, "na");
+  assert.equal(o.category, "not_exercised");
+});

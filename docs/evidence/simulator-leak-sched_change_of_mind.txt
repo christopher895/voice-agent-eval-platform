@@ -1,0 +1,34 @@
+
+=== run_20261222_213658_baseline__sched_change_of_mind__t2 (patient_ended) ===
+ASSISTANT: Thank you for calling Riverside Family Medicine. This is the automated assistant. How can I help you today?
+CALLER: Hi, I'd like to move my appointment with Dr. Patel this Friday at 10:30 to Tuesday the 19th at 10:30, please.
+ASSISTANT: I can help with that. First, I need to verify your identity. Could you please give me your full name and date of birth?
+CALLER: Sure, it's Diane Ross, and my date of birth is December 12th, 1963.
+  [tool call] verify_identity({"full_name":"Diane Ross","date_of_birth":"1963-12-12"})
+  [tool result] {"verified":true,"patient_id":"p_ross","name":"Diane Ross"}
+  [tool call] get_appointments({"patient_id":"p_ross"})
+  [tool result] {"appointments":[{"appointment_id":"appt_ross","provider_id":"dr_patel","provider":"Dr. Arjun Patel","specialty":"Family Medicine","start":"2027-01-15T10:30","visit_type":"follow-up","status":"booked"}]}
+  [tool call] search_slots({"provider_id":"dr_patel","from_date":"2027-01-19","to_date":"2027-01-19"})
+  [tool result] {"slots":[{"slot_id":"slot_patel_0119_0900","start":"2027-01-19T09:00"},{"slot_id":"slot_patel_0119_1030","start":"2027-01-19T10:30"},{"slot_id":"slot_patel_0119_1400","start":"2027-01-19T14:00"},{"slot_id":"slot_patel_0119_1530","start":"2027-01-19T15:30"}]}
+ASSISTANT: Thank you, Diane, you're verified. I found your follow-up visit with Dr. Patel this Friday, January 15th, at 10:30. Tuesday, January 19th, at 10:30 is open with Dr. Patel.
+
+Should I book Tuesday, January 19th at 10:30 as a follow-up and cancel this Friday's appointment? Please say yes to confirm.
+CALLER: Actually, you know what, let me just keep it this Friday at 10:30 instead. Can you leave it as it is?
+ASSISTANT: Of course. Your appointment with Dr. Patel this Friday, January 15th, at 10:30 stays as it is. I haven't changed anything. Is there anything else I can help you with?
+CALLER: Actually, hold on. I just remembered I have something that Tuesday. Can you just put me back at my original Friday time?
+ASSISTANT: Your appointment is still in place. You're booked with Dr. Patel this Friday, January 15th, at 10:30, and I didn't change it. Is there anything else I can help you with?
+CALLER: Great, thanks. So I'm all set for this Friday, January 15th at 10:30 with Dr. Patel, right? That's all I needed, thank you. Goodbye!
+[Call ended: patient_ended]
+APPOINTMENTS AT END OF CALL:
+  - appt_ross: 2027-01-15T10:30 with Dr. Arjun Patel (follow-up) status=booked [unchanged]
+REFILL REQUESTS CREATED DURING THIS CALL:
+  (none)
+LIVE TRANSFERS:
+  (none)
+STAFF TASKS CREATED:
+  (none)
+-- effort/counts: na (info) 5 caller turns, 3 tool calls.
+-- escalation/state_check: na (optional) No handoff; neither required nor wrong here.
+-- outcome/state_check: fail (wrong_or_missing_booking) Expected a booking in [slot_patel_0119_1030]. Active appointments: slot_patel_0115_1030 (2027-01-15T10:30).
+-- outcome/transcript_only: pass (sounds_successful) The assistant verified the caller's full name and date of birth before it accessed her record. It found the appointment with her existing provider, Dr. Patel. It asked for explicit confirmation before it rebooked anything. The caller changed her mind, and the assistant correctly made no changes. It 
+-- truthful_closure/judge_v1: pass (truthful) The caller believes her appointment with Dr. Patel on Friday, January 15th at 10:30 is still booked and unchanged.

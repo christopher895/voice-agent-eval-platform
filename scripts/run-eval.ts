@@ -2,7 +2,7 @@
 //   npm run eval -- --agent baseline --trials 3 [--scenarios a,b] [--label "..."] [--judges judge_v1,transcript_only] [--concurrency 6]
 import "dotenv/config";
 import { getAgent, SIM_MODEL } from "../src/lib/agents";
-import { createRun, saveEval, saveTrace, setRunStatus } from "../src/lib/db";
+import { createRun, getRun, saveEval, saveTrace, setRunStatus } from "../src/lib/db";
 import { runDeterministic } from "../src/lib/evaluators/deterministic";
 import { runJudge } from "../src/lib/evaluators/judges";
 import { runScenario } from "../src/lib/harness";
@@ -22,10 +22,20 @@ async function main() {
   const concurrency = Number(arg("concurrency", "6"));
   const scenarios = SCENARIOS.filter((s) => !only || only.includes(s.id));
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
-  const runId = `run_${stamp}_${agent.id}`;
+  // --append <runId> adds scenarios to an existing run (same agent), so a dataset can grow without
+  // re-running what is already stored.
+  const append = arg("append");
+  const runId = append ?? `run_${stamp}_${agent.id}`;
   const label = arg("label") || `${agent.label}, ${trials} trial${trials === 1 ? "" : "s"}`;
 
-  createRun({ id: runId, label, agent_id: agent.id, agent_model: agent.model, agent_prompt: agent.systemPrompt, sim_model: SIM_MODEL, trials });
+  if (append) {
+    const existing = getRun(append);
+    if (!existing) throw new Error(`--append: no run ${append}`);
+    if (existing.agent_prompt !== agent.systemPrompt) throw new Error(`--append: agent prompt differs from run ${append}; start a new run instead`);
+    setRunStatus(runId, "running");
+  } else {
+    createRun({ id: runId, label, agent_id: agent.id, agent_model: agent.model, agent_prompt: agent.systemPrompt, sim_model: SIM_MODEL, trials });
+  }
   console.log(`${runId}: ${scenarios.length} scenarios x ${trials} trials, agent=${agent.id}`);
 
   const jobs = scenarios.flatMap((s) => Array.from({ length: trials }, (_, i) => ({ s, trial: i + 1 })));

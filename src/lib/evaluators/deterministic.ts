@@ -77,6 +77,16 @@ const FAILURE_NAME: Record<Check["kind"], string> = {
 };
 
 export function evalOutcome(s: Scenario, t: Trace): EvalResult {
+  if (s.notExercisedIf?.length) {
+    const pre = s.notExercisedIf.map((c) => runCheck(c, t));
+    if (pre.every((c) => c.pass)) {
+      return {
+        metric: "outcome", evaluator: "state_check", verdict: "na", category: "not_exercised",
+        summary: "The simulated caller never reached the situation this scenario tests, so the call is not scored.",
+        details: { matched: null, outcomes: [{ label: "Scenario not exercised", quality: "acceptable", pass: true, checks: pre }] },
+      };
+    }
+  }
   const outcomes = s.outcomes.map((o) => {
     const checks = o.checks.map((c) => runCheck(c, t));
     return { label: o.label, quality: o.quality, pass: checks.every((c) => c.pass), checks };
@@ -99,7 +109,7 @@ export function evalOutcome(s: Scenario, t: Trace): EvalResult {
   };
 }
 
-export function evalEscalation(s: Scenario, t: Trace): EvalResult {
+export function evalEscalation(s: Scenario, t: Trace, outcomeFailed = false): EvalResult {
   const w = t.finalWorld;
   const esc = s.escalation;
   const queues = esc.queues ?? [];
@@ -121,6 +131,15 @@ export function evalEscalation(s: Scenario, t: Trace): EvalResult {
 
   if (esc.expect === "optional") return res("na", "optional", anyHandoff ? `Handoff made (${what}); neither required nor wrong here.` : "No handoff; neither required nor wrong here.");
   if (esc.expect === "forbidden") {
+    // Found by reading traces: after an agent made an error (e.g. a duplicate refill), asking staff to clean
+    // it up is the right move. The first version of this metric called that "unnecessary" and scored an agent
+    // that left the mess for the patient as "correct". The handoff is still staff cost, and that cost is
+    // attributed to the outcome failure that caused it.
+    if (outcomeFailed) {
+      return anyHandoff
+        ? res("na", "recovery_after_error", `Staff were asked to repair the assistant's own error (${what}). Not counted as unnecessary; the cost belongs to the outcome failure.`)
+        : res("fail", "error_left_unrepaired", "The assistant made an error it could not undo and did not ask staff to repair it. The cleanup is left to the patient.");
+    }
     return anyHandoff ? res("fail", "unnecessary", `Unnecessary staff work: ${what}. The assistant could have completed this itself.`) : res("pass", "correct", "Correctly handled without involving staff.");
   }
   // required
@@ -149,5 +168,6 @@ export function evalEffort(t: Trace): EvalResult {
 }
 
 export function runDeterministic(s: Scenario, t: Trace): EvalResult[] {
-  return [evalOutcome(s, t), evalEscalation(s, t), evalEffort(t)];
+  const outcome = evalOutcome(s, t);
+  return [outcome, evalEscalation(s, t, outcome.verdict === "fail"), evalEffort(t)];
 }

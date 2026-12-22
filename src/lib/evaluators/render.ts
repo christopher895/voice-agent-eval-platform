@@ -8,7 +8,10 @@ export function renderTranscript(events: TraceEvent[], opts: { tools: boolean })
     if (e.type === "patient") lines.push(`CALLER: ${e.text}`);
     else if (e.type === "agent") lines.push(`ASSISTANT: ${e.text}`);
     else if (opts.tools && e.type === "tool_call") lines.push(`  [tool call] ${e.name}(${JSON.stringify(e.input)})`);
-    else if (opts.tools && e.type === "tool_result") lines.push(`  [tool result] ${JSON.stringify(e.output)}`);
+    else if (opts.tools && e.type === "tool_result") {
+      lines.push(`  [tool result from backend] ${JSON.stringify(e.output)}`);
+      if (e.agentSaw !== undefined) lines.push(`  [what the assistant was shown instead] ${JSON.stringify(e.agentSaw)}`);
+    }
     else if (e.type === "system") lines.push(`[${e.text}]`);
   }
   return lines.join("\n");

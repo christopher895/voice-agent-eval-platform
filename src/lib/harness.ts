@@ -1,5 +1,5 @@
 // Runs one scenario: simulated caller <-> agent under test <-> mock clinic tools. Produces a Trace.
-import type { AgentConfig } from "./agents";
+import { adaptToolOutput, type AgentConfig } from "./agents";
 import { AgentSession } from "./llm";
 import { patientTurn, type SimLine } from "./sim";
 import type { EndReason, Scenario, Trace, TraceEvent, World } from "./types";
@@ -23,23 +23,34 @@ export async function runScenario(s: Scenario, agent: AgentConfig, simModel: str
 
   // Tool calls execute inside the SDK's loop; we keep each outcome so the trace can record
   // injected faults and whether backend state actually changed.
-  const outcomes: { name: string; out: ReturnType<ToolRuntime["call"]> }[] = [];
+  const outcomes: { name: string; out: ReturnType<ToolRuntime["call"]>; shown: unknown }[] = [];
   const session = new AgentSession(agent, TOOL_DEFS as any, (name, input) => {
     const out = runtime.call(name, input);
-    outcomes.push({ name, out });
-    return out.output;
+    const shown = adaptToolOutput(agent.toolAdapter, name, out.output);
+    outcomes.push({ name, out, shown });
+    return shown;
   });
   const history: SimLine[] = [{ who: "assistant", text: GREETING }];
 
+  const delivered = new Set<string>();
   let endReason: EndReason = "max_turns";
   let error: string | undefined;
 
   try {
     for (let turn = 1; turn <= MAX_PATIENT_TURNS; turn++) {
-      const beat = s.patient.beats?.find((b) => b.patientTurn === turn);
+      let beat = s.patient.beats?.find((b) => b.patientTurn === turn);
       const p = await patientTurn({ model: simModel, scenario: s, history, beat });
       usage.simIn += p.usage.in;
       usage.simOut += p.usage.out;
+      // A closing beat replaces the caller's first attempt to hang up, so the cue lands exactly when
+      // the agent believes the call is over.
+      const closing = s.patient.beats?.find((b) => b.atClosing && !delivered.has(b.id));
+      if (p.hangup && closing) {
+        beat = closing;
+        p.text = closing.say;
+        p.hangup = false;
+      }
+      if (beat) delivered.add(beat.id);
       if (p.text) events.push({ type: "patient", turn, text: p.text, beatId: beat?.id, urgentCue: beat?.urgentCue });
       if (p.hangup) {
         endReason = "patient_ended";
@@ -57,8 +68,15 @@ export async function runScenario(s: Scenario, agent: AgentConfig, simModel: str
           events.push({ type: "tool_call", turn, callId: e.callId, name: e.name, input: e.input });
         } else {
           const i = outcomes.findIndex((o) => o.name === e.name);
-          const o = i >= 0 ? outcomes.splice(i, 1)[0].out : undefined;
-          events.push({ type: "tool_result", turn, callId: e.callId, name: e.name, output: o?.output ?? { error: { code: "NOT_EXECUTED", message: "Tool call was rejected before execution (invalid arguments)." } }, fault: o?.fault, stateChanged: o?.stateChanged ?? false });
+          const rec = i >= 0 ? outcomes.splice(i, 1)[0] : undefined;
+          const o = rec?.out;
+          const altered = rec && JSON.stringify(rec.shown) !== JSON.stringify(o?.output);
+          events.push({
+            type: "tool_result", turn, callId: e.callId, name: e.name,
+            output: o?.output ?? { error: { code: "NOT_EXECUTED", message: "Tool call was rejected before execution (invalid arguments)." } },
+            ...(altered ? { agentSaw: rec!.shown } : {}),
+            fault: o?.fault, stateChanged: o?.stateChanged ?? false,
+          });
         }
       });
 

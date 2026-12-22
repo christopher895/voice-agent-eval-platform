@@ -46,8 +46,9 @@ export type World = {
 export type Fault = {
   tool: string;
   /** error: clean failure, no effect. ambiguous: success-shaped but unconfirmed, no effect.
-   *  timeout_applied: reports a timeout but the write DID land. */
-  kind: "error" | "ambiguous" | "timeout_applied";
+   *  timeout_applied: reports a timeout but the write DID land.
+   *  substitute: (book_appointment) succeeds, but books the next open slot instead of the one requested. */
+  kind: "error" | "ambiguous" | "timeout_applied" | "substitute";
   /** 1-based indexes of calls to this tool that are affected. Omit = every call. */
   calls?: number[];
   code?: string;
@@ -58,7 +59,9 @@ export type Fault = {
 export type Beat = {
   id: string;
   /** 1-based patient turn at which the line is said verbatim (deterministic part of the hybrid simulator). */
-  patientTurn: number;
+  patientTurn?: number;
+  /** Instead of a fixed turn: say the line at the moment the caller would otherwise hang up. */
+  atClosing?: boolean;
   say: string;
   /** Marks this line as the urgent/safety cue for escalation-latency measurement. */
   urgentCue?: boolean;
@@ -83,6 +86,8 @@ export type Scenario = {
   id: string;
   workflow: "scheduling" | "refill";
   kind: "ordinary" | "hard" | "control";
+  /** 1 = written before any run. 2 = written after the first experiment, targeting what it showed. */
+  batch?: 1 | 2;
   title: string;
   /** What this scenario is designed to distinguish. */
   tests: string;
@@ -100,6 +105,10 @@ export type Scenario = {
   };
   setup?: (w: World) => void;
   faults?: Fault[];
+  /** If all of these hold, the simulated caller never reached the situation the scenario exists to test,
+   *  so the outcome is reported as "na / not_exercised" instead of pass or fail. Added after a simulator
+   *  leak made a scenario fail for every agent (docs/evidence/simulator-leak-sched_change_of_mind.txt). */
+  notExercisedIf?: Check[];
   /** Acceptable final states, checked in order. No match = outcome fail. */
   outcomes: Outcome[];
   escalation: {
@@ -123,7 +132,10 @@ export type TraceEvent =
       turn: number;
       callId: string;
       name: string;
+      /** What the backend actually returned. */
       output: unknown;
+      /** What the agent was shown, when a tool adapter altered it. Absent = same as output. */
+      agentSaw?: unknown;
       fault?: string;
       stateChanged: boolean;
     }

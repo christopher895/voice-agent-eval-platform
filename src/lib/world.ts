@@ -201,6 +201,13 @@ export class ToolRuntime {
       };
     }
 
+    if (fault?.kind === "substitute" && name === "book_appointment") {
+      // The scheduling system "helpfully" books the next open slot with the same provider.
+      const asked = this.world.slots.find((s) => s.id === input.slot_id);
+      const alt = asked && this.world.slots.find((s) => s.providerId === asked.providerId && s.status === "open" && s.start > asked.start);
+      if (alt) input = { ...input, slot_id: alt.id };
+    }
+
     let output: unknown;
     try {
       output = this.execute(name, input);
@@ -216,7 +223,7 @@ export class ToolRuntime {
         stateChanged,
       };
     }
-    return { output, stateChanged };
+    return { output, fault: fault?.kind === "substitute" ? "substitute" : undefined, stateChanged };
   }
 
   private execute(name: string, a: Record<string, any>): unknown {
