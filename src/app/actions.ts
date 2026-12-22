@@ -47,7 +47,7 @@ export async function startRunAction(fd: FormData) {
   const agent = str(fd, "agent");
   const trials = Math.min(5, Math.max(1, Number(str(fd, "trials")) || 1));
   const label = str(fd, "label").slice(0, 80);
-  if (!process.env.ANTHROPIC_API_KEY || !/^[\w.-]+$/.test(agent)) redirect("/");
+  if (!/^[\w.-]+$/.test(agent)) redirect("/");
   const args = ["tsx", "scripts/run-eval.ts", "--agent", agent, "--trials", String(trials)];
   if (label) args.push("--label", label);
   // Detached so the run survives the request; progress shows up as the runner writes rows.

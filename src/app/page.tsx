@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default function RunsPage() {
   const runs = listRuns();
-  const hasKey = !!process.env.ANTHROPIC_API_KEY;
+  const hasKey = true; // model access is via the Claude Agent SDK: a Claude Code login or ANTHROPIC_API_KEY
   const rows = runs.map((r) => {
     const traces = listTraces(r.id);
     const grid = buildGrid(traces, evalsForRun(r.id), overridesForRun(r.id));

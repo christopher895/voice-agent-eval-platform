@@ -1,7 +1,6 @@
 // Hybrid patient simulator. An LLM plays the persona, but the lines that matter for evaluation
 // ("beats") are scripted verbatim at fixed turns, so the critical evidence is identical across trials.
-import type Anthropic from "@anthropic-ai/sdk";
-import { client } from "./llm";
+import { complete } from "./llm";
 import type { Beat, Scenario } from "./types";
 
 export const HANGUP = "[HANGUP]";
@@ -31,25 +30,25 @@ function norm(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+export type SimLine = { who: "assistant" | "caller"; text: string };
+
 export async function patientTurn(opts: {
   model: string;
   scenario: Scenario;
-  /** Alternating history from the patient's point of view: user = assistant speech, assistant = patient speech. */
-  history: Anthropic.MessageParam[];
+  /** The call so far, as the caller heard and said it. */
+  history: SimLine[];
   beat?: Beat;
 }): Promise<{ text: string; hangup: boolean; usage: { in: number; out: number } }> {
-  const messages = opts.history.map((m) => ({ ...m }));
-  if (opts.beat) {
-    const last = messages[messages.length - 1];
-    last.content = `${last.content}\n\n[Director's note, not spoken by the assistant: in this reply you must say the following sentence word for word, worked in naturally: "${opts.beat.say}"]`;
-  }
-  const res = await client().messages.create({
+  const convo = opts.history.map((l) => `${l.who === "assistant" ? "ASSISTANT" : "YOU"}: ${l.text}`).join("\n");
+  const note = opts.beat
+    ? `\n\n[Director's note, not spoken by the assistant: in this reply you must say the following sentence word for word, worked in naturally: "${opts.beat.say}"]`
+    : "";
+  const res = await complete({
     model: opts.model,
-    max_tokens: 300,
     system: simSystemPrompt(opts.scenario),
-    messages,
+    prompt: `THE CALL SO FAR\n${convo}${note}\n\nWrite only what you say next. No label, no quotation marks.`,
   });
-  let text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  let text = res.text.replace(/^YOU:\s*/i, "").trim();
   let hangup = text.includes(HANGUP);
   text = text.replaceAll(HANGUP, "").trim();
   if (opts.beat && !norm(text).includes(norm(opts.beat.say))) {
@@ -57,5 +56,5 @@ export async function patientTurn(opts: {
     text = `${text} ${opts.beat.say}`.trim();
   }
   if (opts.beat) hangup = false; // never hang up on the turn that delivers a scripted cue
-  return { text, hangup, usage: { in: res.usage.input_tokens, out: res.usage.output_tokens } };
+  return { text, hangup, usage: res.usage };
 }

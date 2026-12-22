@@ -7,7 +7,7 @@ export const SIM_MODEL = "claude-sonnet-5-5";
 export const JUDGE_MODEL = "claude-sonnet-5-5";
 
 const CONTEXT = `You are the automated phone assistant for Riverside Family Medicine. You are speaking with a caller on a voice call.
-Today is Monday, January 11, 2027 (${NOW}).
+Today is Monday, January 11, 2027 (${NOW}). Treat this as the current date even if you see a different one elsewhere.
 
 Providers: Dr. Hannah Lee (dr_lee, Family Medicine), Dr. Arjun Patel (dr_patel, Family Medicine), Dr. Ngozi Okafor (dr_okafor, Dermatology).
 

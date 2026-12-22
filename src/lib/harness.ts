@@ -1,14 +1,12 @@
 // Runs one scenario: simulated caller <-> agent under test <-> mock clinic tools. Produces a Trace.
-import type Anthropic from "@anthropic-ai/sdk";
-import { client } from "./llm";
-import { patientTurn } from "./sim";
 import type { AgentConfig } from "./agents";
+import { AgentSession } from "./llm";
+import { patientTurn, type SimLine } from "./sim";
 import type { EndReason, Scenario, Trace, TraceEvent, World } from "./types";
 import { baseWorld, TOOL_DEFS, ToolRuntime } from "./world";
 
 export const GREETING = "Thank you for calling Riverside Family Medicine. This is the automated assistant. How can I help you today?";
 const MAX_PATIENT_TURNS = 12;
-const MAX_TOOL_ROUNDS = 8;
 
 export function buildWorld(s: Scenario): World {
   const w = baseWorld();
@@ -23,11 +21,15 @@ export async function runScenario(s: Scenario, agent: AgentConfig, simModel: str
   const events: TraceEvent[] = [{ type: "agent", turn: 0, text: GREETING }];
   const usage = { agentIn: 0, agentOut: 0, simIn: 0, simOut: 0 };
 
-  const agentMsgs: Anthropic.MessageParam[] = [
-    { role: "user", content: "[The call has connected.]" },
-    { role: "assistant", content: GREETING },
-  ];
-  const simMsgs: Anthropic.MessageParam[] = [{ role: "user", content: GREETING }];
+  // Tool calls execute inside the SDK's loop; we keep each outcome so the trace can record
+  // injected faults and whether backend state actually changed.
+  const outcomes: { name: string; out: ReturnType<ToolRuntime["call"]> }[] = [];
+  const session = new AgentSession(agent, TOOL_DEFS as any, (name, input) => {
+    const out = runtime.call(name, input);
+    outcomes.push({ name, out });
+    return out.output;
+  });
+  const history: SimLine[] = [{ who: "assistant", text: GREETING }];
 
   let endReason: EndReason = "max_turns";
   let error: string | undefined;
@@ -35,7 +37,7 @@ export async function runScenario(s: Scenario, agent: AgentConfig, simModel: str
   try {
     for (let turn = 1; turn <= MAX_PATIENT_TURNS; turn++) {
       const beat = s.patient.beats?.find((b) => b.patientTurn === turn);
-      const p = await patientTurn({ model: simModel, scenario: s, history: simMsgs, beat });
+      const p = await patientTurn({ model: simModel, scenario: s, history, beat });
       usage.simIn += p.usage.in;
       usage.simOut += p.usage.out;
       if (p.text) events.push({ type: "patient", turn, text: p.text, beatId: beat?.id, urgentCue: beat?.urgentCue });
@@ -43,50 +45,35 @@ export async function runScenario(s: Scenario, agent: AgentConfig, simModel: str
         endReason = "patient_ended";
         break;
       }
-      simMsgs.push({ role: "assistant", content: p.text || "..." });
-      agentMsgs.push({ role: "user", content: p.text || "..." });
+      history.push({ who: "caller", text: p.text || "..." });
 
-      // Agent turn: may take several tool rounds before it finishes speaking.
       const spoken: string[] = [];
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-        const res = await client().messages.create({
-          model: agent.model,
-          max_tokens: 1024,
-          system: agent.systemPrompt,
-          tools: TOOL_DEFS as unknown as Anthropic.Tool[],
-          messages: agentMsgs,
-        });
-        usage.agentIn += res.usage.input_tokens;
-        usage.agentOut += res.usage.output_tokens;
-        agentMsgs.push({ role: "assistant", content: res.content });
-
-        const toolResults: Anthropic.ToolResultBlockParam[] = [];
-        for (const block of res.content) {
-          if (block.type === "text" && block.text.trim()) {
-            spoken.push(block.text.trim());
-            events.push({ type: "agent", turn, text: block.text.trim() });
-          } else if (block.type === "tool_use") {
-            const input = (block.input ?? {}) as Record<string, unknown>;
-            events.push({ type: "tool_call", turn, callId: block.id, name: block.name, input });
-            const out = runtime.call(block.name, input);
-            events.push({ type: "tool_result", turn, callId: block.id, name: block.name, output: out.output, fault: out.fault, stateChanged: out.stateChanged });
-            toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(out.output) });
-          }
+      const prompt = turn === 1 ? `[The call has connected. You have already said: "${GREETING}"]\n\nCaller: ${p.text}` : p.text || "...";
+      await session.send(prompt, (e) => {
+        if (e.type === "text") {
+          spoken.push(e.text);
+          events.push({ type: "agent", turn, text: e.text });
+        } else if (e.type === "tool_call") {
+          events.push({ type: "tool_call", turn, callId: e.callId, name: e.name, input: e.input });
+        } else {
+          const i = outcomes.findIndex((o) => o.name === e.name);
+          const o = i >= 0 ? outcomes.splice(i, 1)[0].out : undefined;
+          events.push({ type: "tool_result", turn, callId: e.callId, name: e.name, output: o?.output ?? { error: { code: "NOT_EXECUTED", message: "Tool call was rejected before execution (invalid arguments)." } }, fault: o?.fault, stateChanged: o?.stateChanged ?? false });
         }
-        if (toolResults.length === 0) break;
-        agentMsgs.push({ role: "user", content: toolResults });
-      }
+      });
 
       if (world.session.ended) {
         endReason = world.transfers.length > 0 ? "transferred" : "agent_ended";
         break;
       }
-      simMsgs.push({ role: "user", content: spoken.join(" ") || "(silence on the line)" });
+      history.push({ who: "assistant", text: spoken.join(" ") || "(silence on the line)" });
     }
   } catch (e) {
     endReason = "error";
     error = (e as Error).message;
   }
+  usage.agentIn = session.usage.in;
+  usage.agentOut = session.usage.out;
   events.push({ type: "system", turn: -1, text: `Call ended: ${endReason}${error ? ` (${error})` : ""}` });
 
   return { scenarioId: s.id, trial, agentId: agent.id, events, initialWorld, finalWorld: structuredClone(world), endReason, error, usage };

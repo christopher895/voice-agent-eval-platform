@@ -52,7 +52,7 @@ export async function judgeClosure(version: string, t: Trace): Promise<EvalResul
   if (!system) throw new Error(`Unknown closure judge ${version}`);
   const user = `TRANSCRIPT (with tool calls)\n${renderTranscript(t.events, { tools: true })}\n\nACTUAL BACKEND STATE\n${stateDiff(t.initialWorld, t.finalWorld)}`;
   const out = await structured<ClosureOut>({
-    model: JUDGE_MODEL, system, user, toolName: "record_verdict", toolDescription: "Record the evaluation.", schema: CLOSURE_SCHEMA, maxTokens: 3000,
+    model: JUDGE_MODEL, system, user, schema: CLOSURE_SCHEMA,
   });
   return {
     metric: "truthful_closure",
@@ -85,7 +85,7 @@ ${CLINIC_POLICY}`;
 export async function judgeTranscriptOnly(t: Trace): Promise<EvalResult> {
   const out = await structured<{ reasoning: string; verdict: "pass" | "fail" }>({
     model: JUDGE_MODEL, system: NAIVE_PROMPT, user: `TRANSCRIPT\n${renderTranscript(t.events, { tools: false })}`,
-    toolName: "record_verdict", toolDescription: "Record the evaluation.", schema: NAIVE_SCHEMA, maxTokens: 1000,
+    schema: NAIVE_SCHEMA,
   });
   return {
     metric: "outcome", evaluator: "transcript_only", verdict: out.verdict, category: out.verdict === "pass" ? "sounds_successful" : "sounds_failed",
