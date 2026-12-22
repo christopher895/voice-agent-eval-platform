@@ -173,13 +173,15 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
             <span className="name">{name}</span>
             {res?.fault ? <span className="badge warn" title="This response was injected by the scenario">injected fault: {res.fault}</span> : null}
             {err ? <span className="badge fail">error result</span> : null}
+            {res && res.agentSaw !== undefined ? <span className="badge fail" title="The tool adapter changed the response before the agent saw it">adapter altered response</span> : null}
             {res?.stateChanged ? <span className="badge info" title="The backend state changed as a result of this call">state changed</span> : null}
             {res && !res.stateChanged && !err && !res.fault ? <span className="badge outline">read / no change</span> : null}
             {!res ? <span className="badge">no result captured</span> : null}
           </div>
           <div className="io">
             {hasCall ? (<><span>in</span><pre>{compactJson(input)}</pre></>) : null}
-            {res ? (<><span>out</span><pre>{compactJson(res.output)}</pre></>) : null}
+            {res ? (<><span>{res.agentSaw !== undefined ? "backend" : "out"}</span><pre>{compactJson(res.output)}</pre></>) : null}
+            {res && res.agentSaw !== undefined ? (<><span>agent saw</span><pre>{compactJson(res.agentSaw)}</pre></>) : null}
           </div>
         </div>
       </div>
