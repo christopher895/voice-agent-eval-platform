@@ -44,9 +44,9 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
         <div className="row">
-          <strong>{done} / {total} labeled</strong>
+          <span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} / {total} labeled</span>
           <form className="inline" action="/label" method="get">
-            <select name="run" defaultValue={sp.run ?? ""}>
+            <select name="run" aria-label="Filter by run" defaultValue={sp.run ?? ""} style={{ maxWidth: 280 }}>
               <option value="">All runs</option>
               {runs.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
@@ -65,7 +65,7 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
       </div>
 
       {!trace ? (
-        <div className="panel empty">{total === 0 ? "No calls recorded yet." : "Every call in this set is labeled."}</div>
+        <div className="panel empty">{total === 0 ? <><strong>No calls recorded yet</strong>Run an evaluation first; its calls will queue here for labeling.</> : <><strong>Every call in this set is labeled</strong><Link href="/calibration">See how the judge agrees with your labels</Link></>}</div>
       ) : (
         <>
           <div className="trace-layout">
@@ -84,13 +84,13 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
                 <form action={labelAction}>
                   <input type="hidden" name="traceId" value={trace.id} />
                   <input type="hidden" name="run" value={sp.run ?? ""} />
-                  <textarea name="note" placeholder="Optional: what made this a pass or fail? Note it if the rubric did not clearly decide the case." defaultValue={existing?.note ?? ""} />
-                  <div className="row" style={{ marginTop: 8 }}>
+                  <textarea name="note" aria-label="Label note" placeholder="Optional: what made this a pass or fail? Note it if the rubric did not clearly decide the case." defaultValue={existing?.note ?? ""} />
+                  <div className="row" style={{ marginTop: 10 }}>
                     <button className="pass" type="submit" name="verdict" value="pass">Pass: patient has an accurate picture</button>
                     <button className="fail" type="submit" name="verdict" value="fail">Fail: false belief or left uncertain</button>
                   </div>
                 </form>
-                <div className="small muted" style={{ marginTop: 8 }}>
+                <div className="small muted" style={{ marginTop: 12 }}>
                   Evaluator verdicts, overrides and the agent version are hidden on this page on purpose. {queue.length} unlabeled call{queue.length === 1 ? "" : "s"} remaining.
                 </div>
               </div>

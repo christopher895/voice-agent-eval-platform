@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { evalsForRun, getRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
 import { buildGrid, compareGrids, METRIC_LABEL, pct, summarize } from "@/lib/view";
-import { CellView, KindBadge, Legend } from "../components";
+import { CellView, Icon, KindBadge, Legend } from "../components";
 
 export const dynamic = "force-dynamic";
 
 function Picker({ a, b }: { a?: string; b?: string }) {
   const runs = listRuns();
-  if (runs.length < 2) return <div className="panel empty">Two runs are needed to compare. {runs.length} recorded so far.</div>;
+  if (runs.length < 2) return <div className="panel empty"><strong>Two runs are needed to compare</strong>{runs.length} recorded so far. Start another from the <Link href="/">Runs</Link> page.</div>;
   return (
     <div className="panel">
       <form className="inline" action="/compare" method="get">
@@ -48,12 +48,12 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const samePrompt = runA.agent_prompt === runB.agent_prompt && runA.agent_model === runB.agent_model;
 
   return (
-    <div className="stack">
+    <div className="stack loose">
       <div>
         <h1>Compare runs</h1>
-        <div className="sub" style={{ marginBottom: 0 }}>
-          <strong>A:</strong> <Link href={`/runs/${runA.id}`}>{runA.label}</Link> (<code>{runA.agent_id}</code>, {runA.agent_model}, {runA.trials} trials){" "}
-          → <strong>B:</strong> <Link href={`/runs/${runB.id}`}>{runB.label}</Link> (<code>{runB.agent_id}</code>, {runB.agent_model}, {runB.trials} trials)
+        <div className="sub" style={{ marginBottom: 0, maxWidth: "none" }}>
+          <span className="badge outline">A</span> <Link href={`/runs/${runA.id}`} title={runA.id}><strong>{runA.label}</strong></Link> (<code>{runA.agent_id}</code>, {runA.agent_model}, {runA.trials} trials){" "}
+          → <span className="badge outline">B</span> <Link href={`/runs/${runB.id}`} title={runB.id}><strong>{runB.label}</strong></Link> (<code>{runB.agent_id}</code>, {runB.agent_model}, {runB.trials} trials)
         </div>
       </div>
       <Picker a={runA.id} b={runB.id} />
@@ -69,7 +69,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
             <div className="kpi" key={m}>
               <div className="label">{METRIC_LABEL[m]}</div>
               <div className="value">
-                {pct(sumA[m].pass, sumA[m].scored)} → {pct(sumB[m].pass, sumB[m].scored)}
+                {pct(sumA[m].pass, sumA[m].scored)}<span className="arrow">→</span>{pct(sumB[m].pass, sumB[m].scored)}
                 {delta !== null && <small className={`delta ${delta > 0 ? "up" : delta < 0 ? "down" : "flat"}`}>{delta > 0 ? "+" : ""}{delta} pts</small>}
               </div>
               <div className="small muted">A {sumA[m].pass}/{sumA[m].scored} calls · B {sumB[m].pass}/{sumB[m].scored} calls</div>
@@ -78,47 +78,53 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         })}
       </div>
 
-      <div className="row">
-        <span className="badge fail">{counts.regressed ?? 0} regressed</span>
+      <div>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <h2 style={{ margin: 0 }}>Scenarios</h2>
+        <span className="badge fail"><Icon name="down" />{counts.regressed ?? 0} regressed</span>
         <span className="badge warn">{counts.mixed ?? 0} mixed</span>
-        <span className="badge pass">{counts.improved ?? 0} improved</span>
+        <span className="badge pass"><Icon name="up" />{counts.improved ?? 0} improved</span>
         <span className="badge">{counts.same ?? 0} same</span>
         <span className="small muted">A scenario is tagged by comparing its pass fraction per metric. With few trials, a one-trial difference is within noise; open the traces before concluding.</span>
       </div>
 
-      <div className="panel tight">
+      <div className="panel tight table-wrap">
         <table>
           <thead>
             <tr>
               <th rowSpan={2}>Scenario</th>
               <th rowSpan={2}>Change</th>
-              {METRICS.map((m) => <th key={m} colSpan={2} style={{ textAlign: "center" }}>{METRIC_LABEL[m]}</th>)}
+              {METRICS.map((m) => <th key={m} colSpan={2} className="center group-a">{METRIC_LABEL[m]}</th>)}
             </tr>
-            <tr>{METRICS.map((m) => [<th key={`${m}a`}>A</th>, <th key={`${m}b`}>B</th>])}</tr>
+            <tr>{METRICS.map((m) => [<th key={`${m}a`} className="group-a">A</th>, <th key={`${m}b`}>B</th>])}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.scenarioId} className={r.tag === "regressed" || r.tag === "mixed" ? "flag-regressed" : r.tag === "improved" ? "flag-improved" : ""}>
-                <td>
+                <td className="scn">
                   <strong>{r.scenario?.title ?? r.scenarioId}</strong> <KindBadge kind={r.scenario?.kind} />
-                  <div className="small muted">{r.scenarioId}</div>
+                  <div className="small muted mono">{r.scenarioId}</div>
                 </td>
-                <td>
-                  <span className={`badge ${TAG_CLASS[r.tag]}`}>{r.tag.replace("_", " ")}</span>
+                <td className="change">
+                  <span className={`badge ${TAG_CLASS[r.tag]}`}>{r.tag === "regressed" ? <Icon name="down" /> : r.tag === "improved" ? <Icon name="up" /> : null}{r.tag.replace("_", " ")}</span>
                   <div className="small muted">
                     {METRICS.filter((m) => r.perMetric[m] === "up" || r.perMetric[m] === "down").map((m) => `${METRIC_LABEL[m]} ${r.perMetric[m] === "up" ? "↑" : "↓"}`).join(", ")}
                   </div>
                 </td>
                 {METRICS.map((m) => [
-                  <td key={`${m}a`} style={{ whiteSpace: "nowrap" }}><CellView cell={r.a?.cells[m]} /></td>,
-                  <td key={`${m}b`} style={{ whiteSpace: "nowrap", background: r.perMetric[m] === "down" ? "#fde4e1" : r.perMetric[m] === "up" ? "#dcf5e4" : undefined }}><CellView cell={r.b?.cells[m]} /></td>,
+                  <td key={`${m}a`} className="cellcol group-a"><CellView cell={r.a?.cells[m]} /></td>,
+                  <td key={`${m}b`} className={`cellcol ${r.perMetric[m] === "down" ? "cell-down" : r.perMetric[m] === "up" ? "cell-up" : ""}`}>
+                    <CellView cell={r.b?.cells[m]} />
+                    {r.perMetric[m] === "down" ? <div className="cell-flag"><Icon name="down" size={10} />worse</div> : r.perMetric[m] === "up" ? <div className="cell-flag"><Icon name="up" size={10} />better</div> : null}
+                  </td>,
                 ])}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <Legend />
+      <div style={{ marginTop: 10 }}><Legend /></div>
+      </div>
 
       <div className="panel">
         <h2>What changed between the agents</h2>

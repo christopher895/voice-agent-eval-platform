@@ -180,7 +180,9 @@ export class ToolRuntime {
     this.callCounts[name] = (this.callCounts[name] ?? 0) + 1;
     const n = this.callCounts[name];
     const fault = this.faults.find((f) => f.tool === name && (!f.calls || f.calls.includes(n)));
-    const before = JSON.stringify(this.world);
+    // "State" means clinic records. Session bookkeeping (verified flag, call ended) is not a record change.
+    const records = () => JSON.stringify({ ...this.world, session: null });
+    const before = records();
 
     if (fault?.kind === "error") {
       return {
@@ -214,7 +216,7 @@ export class ToolRuntime {
     } catch (e) {
       output = { error: { code: "BAD_REQUEST", message: (e as Error).message } };
     }
-    const stateChanged = JSON.stringify(this.world) !== before;
+    const stateChanged = records() !== before;
 
     if (fault?.kind === "timeout_applied") {
       return {

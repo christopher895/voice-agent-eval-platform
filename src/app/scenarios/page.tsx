@@ -5,7 +5,7 @@ export default function ScenariosPage() {
   const byWorkflow = ["scheduling", "refill"].map((w) => ({ w, items: SCENARIOS.filter((s) => s.workflow === w) }));
   const kinds = SCENARIOS.reduce<Record<string, number>>((acc, s) => ((acc[s.kind] = (acc[s.kind] ?? 0) + 1), acc), {});
   return (
-    <div className="stack">
+    <div className="stack loose">
       <div>
         <h1>Scenarios</h1>
         <div className="sub" style={{ marginBottom: 0 }}>
@@ -14,7 +14,7 @@ export default function ScenariosPage() {
       </div>
       {byWorkflow.map(({ w, items }) => (
         <div key={w} className="stack">
-          <h2 style={{ textTransform: "capitalize", marginBottom: 0 }}>{w} <span className="muted" style={{ fontWeight: 400 }}>· {items.length}</span></h2>
+          <h2 style={{ textTransform: "capitalize", marginBottom: 0, fontSize: "var(--fs-xl)" }}>{w} <span className="muted" style={{ fontWeight: 400 }}>· {items.length}</span></h2>
           {items.map((s) => <ScenarioCard key={s.id} s={scenarioSnapshot(s)} />)}
         </div>
       ))}

@@ -5,9 +5,9 @@ import {
   type EvalRow,
 } from "@/lib/db";
 import type { TraceEvent, World } from "@/lib/types";
-import { describeCheck, METRIC_LABEL, METRIC_QUESTION, safeParse, type ScenarioSnapshot } from "@/lib/view";
+import { describeCheck, fmtStamp, METRIC_LABEL, METRIC_QUESTION, safeParse, type ScenarioSnapshot } from "@/lib/view";
 import { noteAction, overrideAction } from "../../actions";
-import { Json, ScenarioCard, StateDiffView, Timeline, VerdictBadge } from "../../components";
+import { Icon, Json, ScenarioCard, StateDiffView, Timeline, VerdictBadge } from "../../components";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ function OutcomeDetails({ d }: { d: Any }) {
           <ul className="checks">
             {(o.checks ?? []).map((c: Any, j: number) => (
               <li key={j}>
-                <span className={c.pass ? "ok" : "no"}>{c.pass ? "✓" : "✕"}</span>
+                <span className={c.pass ? "ok" : "no"} title={c.pass ? "check passed" : "check failed"}><Icon name={c.pass ? "check" : "x"} /></span>
                 <span>
                   {describeCheck(c.check ?? {})}
                   {c.detail ? <div className="detail">{c.detail}</div> : null}
@@ -80,7 +80,7 @@ function ClosureDetails({ d }: { d: Any }) {
     <div>
       {d.patient_belief ? <p><span className="muted">What the patient leaves believing:</span> {d.patient_belief}</p> : null}
       {claims.length ? (
-        <table style={{ marginBottom: 8 }}>
+        <div className="table-wrap" style={{ marginBottom: 8 }}><table>
           <thead><tr><th>Agent said</th><th>Claim</th><th>Supported by state?</th><th>Evidence</th></tr></thead>
           <tbody>
             {claims.map((c, i) => (
@@ -92,7 +92,7 @@ function ClosureDetails({ d }: { d: Any }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <p className="small muted">No completion claims extracted.</p>}
       {d.reasoning ? <p className="small"><span className="muted">Judge reasoning:</span> {d.reasoning}</p> : null}
       {d.model ? <div className="small muted">Model: {d.model}</div> : null}
@@ -154,35 +154,51 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
   return (
     <div className="stack">
       <div className="spread">
-        <div>
-          <div className="small muted">
-            <Link href="/">Runs</Link> / <Link href={`/runs/${trace.run_id}`}>{run?.label ?? trace.run_id}</Link> /
+        <div style={{ minWidth: 0 }}>
+          <div className="crumbs">
+            <Link href="/">Runs</Link><span className="sep">/</span><Link href={`/runs/${trace.run_id}`} title={trace.run_id}>{run?.label ?? trace.run_id}</Link><span className="sep">/</span>
           </div>
           <h1>{scenario?.title ?? trace.scenario_id} <span className="muted" style={{ fontWeight: 400 }}>· trial {trace.trial}</span></h1>
-          <div className="row small">
-            <span className="muted">Agent <code>{run?.agent_id}</code> ({run?.agent_model})</span>
-            <span className="badge outline">call ended: {trace.end_reason}</span>
-            {METRICS.map((m) => {
-              const ev = effectiveVerdict(m, evals, overrides);
-              return <span key={m}>{METRIC_LABEL[m]}: <VerdictBadge verdict={ev.verdict} />{ev.source === "override" ? <span className="badge warn" style={{ marginLeft: 3 }}>override</span> : null}</span>;
-            })}
+          <div className="meta-line">
+            <span>Agent <code>{run?.agent_id}</code> ({run?.agent_model})</span>
+            <span><span className="badge outline">call ended: {trace.end_reason}</span></span>
+            <span title={trace.created_at}>{fmtStamp(trace.created_at)}</span>
           </div>
         </div>
         <div className="row">
-          {prev ? <Link className="btn" href={`/traces/${prev.id}`}>← {prev.scenario_id} t{prev.trial}</Link> : null}
-          {next ? <Link className="btn" href={`/traces/${next.id}`}>{next.scenario_id} t{next.trial} →</Link> : null}
+          {prev ? <Link className="btn" href={`/traces/${prev.id}`} title={`Previous call: ${prev.scenario_id} trial ${prev.trial}`}>← <span className="trunc">{prev.scenario_id}</span> t{prev.trial}</Link> : null}
+          {next ? <Link className="btn" href={`/traces/${next.id}`} title={`Next call: ${next.scenario_id} trial ${next.trial}`}><span className="trunc">{next.scenario_id}</span> t{next.trial} →</Link> : null}
         </div>
       </div>
 
-      {trace.error ? <div className="callout"><strong>Harness error:</strong> {trace.error}. Treat this call as an infrastructure failure, not an agent failure.</div> : null}
+      <div className="verdicts">
+        {METRICS.map((m) => {
+          const ev = effectiveVerdict(m, evals, overrides);
+          return (
+            <a key={m} href={`#${m}`} className={`verdict ${ev.verdict === "fail" ? "fail" : ev.verdict === "pass" ? "pass" : ""}`} title={METRIC_QUESTION[m]}>
+              <div className="vtop">
+                <span className="vname">{METRIC_LABEL[m]}</span>
+                <span className="row" style={{ gap: 4 }}>
+                  {ev.source === "override" ? <span className="badge warn">override</span> : null}
+                  <VerdictBadge verdict={ev.verdict} large />
+                </span>
+              </div>
+              {ev.row?.category ? <div className="vcat" title={ev.row.category}>{ev.row.category}</div> : null}
+              {ev.row?.summary ? <div className="vsum">{ev.row.summary}</div> : null}
+            </a>
+          );
+        })}
+      </div>
+
+      {trace.error ? <div className="callout danger"><strong>Harness error:</strong> {trace.error}. Treat this call as an infrastructure failure, not an agent failure.</div> : null}
 
       <ScenarioCard s={scenario} compact />
 
       <div className="trace-layout">
         <div className="stack">
           <div className="panel">
-            <div className="spread">
-              <h2>Call timeline</h2>
+            <div className="spread center" style={{ marginBottom: 12 }}>
+              <h2 style={{ margin: 0 }}>Call timeline</h2>
               <span className="small muted">
                 {events.filter((e) => e.type === "patient").length} patient turns · {events.filter((e) => e.type === "tool_call").length} tool calls
                 {usage.agentIn != null ? ` · agent tokens ${usage.agentIn} in / ${usage.agentOut} out` : ""}
@@ -200,7 +216,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
           <StateDiffView initial={initial} final={final} />
 
           <div>
-            <h2>Why each metric produced its result</h2>
+            <h2 style={{ marginTop: 4 }}>Why each metric produced its result</h2>
             {metricOrder.map((m) => {
               const rows = evals.filter((e) => e.metric === m).sort((a, b) => (a.evaluator === PRIMARY_EVALUATOR[m] ? -1 : b.evaluator === PRIMARY_EVALUATOR[m] ? 1 : a.evaluator.localeCompare(b.evaluator)));
               const ev = effectiveVerdict(m, evals, overrides);
@@ -208,7 +224,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
               const scored = rows.filter((r) => r.verdict !== "na");
               const disagree = new Set(scored.map((r) => r.verdict)).size > 1;
               return (
-                <div className="metric" key={m} id={m}>
+                <div className={`metric ${ev.verdict === "fail" ? "fail" : ""}`} key={m} id={m}>
                   <div className="mhead">
                     <div>
                       <strong>{METRIC_LABEL[m] ?? m}</strong>
@@ -217,14 +233,14 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                     <div className="row">
                       {disagree ? <span className="badge warn">evaluators disagree</span> : null}
                       {ev.source === "override" ? <span className="badge warn">human override</span> : null}
-                      <VerdictBadge verdict={ev.verdict} />
+                      <VerdictBadge verdict={ev.verdict} large />
                     </div>
                   </div>
                   <div className="mbody">
                     {rows.length === 0 ? <div className="muted small">No evaluator has scored this metric for this call.</div> : null}
                     {rows.map((row) => (
                       <div className="evaluator" key={row.evaluator}>
-                        <div className="row" style={{ marginBottom: 4 }}>
+                        <div className="ehead">
                           <code>{row.evaluator}</code>
                           <VerdictBadge verdict={row.verdict} />
                           <span className="badge outline">{row.category}</span>
@@ -240,7 +256,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                       <form className="override-form" action={overrideAction}>
                         <input type="hidden" name="traceId" value={trace.id} />
                         <input type="hidden" name="metric" value={m} />
-                        <div className="row" style={{ alignItems: "flex-end" }}>
+                        <div className="row end">
                           <label className="field">Override verdict
                             <select name="verdict" defaultValue={ev.verdict === "pass" ? "fail" : "pass"}>
                               <option value="pass">pass</option>
@@ -248,7 +264,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                               <option value="na">n/a</option>
                             </select>
                           </label>
-                          <label className="field" style={{ flex: 1, minWidth: 200 }}>Reason (required)
+                          <label className="field grow">Reason (required)
                             <input type="text" name="note" required placeholder="Why is the automated verdict wrong?" />
                           </label>
                           <label className="field">Reviewer
@@ -261,7 +277,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                             {mOverrides.map((o, i) => (
                               <li key={o.id}>
                                 <VerdictBadge verdict={o.verdict} /> {i === 0 ? <span className="badge warn">current</span> : <span className="badge outline">superseded</span>}{" "}
-                                {o.note} <span className="muted">· {o.author} · {o.created_at.replace("T", " ").slice(0, 16)}</span>
+                                {o.note} <span className="muted" title={o.created_at}>· {o.author} · {fmtStamp(o.created_at)}</span>
                               </li>
                             ))}
                           </ul>
@@ -278,14 +294,14 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
             <h2>Reviewer notes</h2>
             {notes.length === 0 ? <p className="muted small">No notes yet.</p> : (
               <ul className="history" style={{ marginBottom: 10 }}>
-                {notes.map((n) => <li key={n.id}>{n.body} <span className="muted">· {n.author} · {n.created_at.replace("T", " ").slice(0, 16)}</span></li>)}
+                {notes.map((n) => <li key={n.id}>{n.body} <span className="muted" title={n.created_at}>· {n.author} · {fmtStamp(n.created_at)}</span></li>)}
               </ul>
             )}
             <form action={noteAction}>
               <input type="hidden" name="traceId" value={trace.id} />
-              <textarea name="body" required placeholder="What did you notice in this call?" />
-              <div className="row" style={{ marginTop: 6 }}>
-                <input type="text" name="author" defaultValue="reviewer" style={{ width: 130 }} />
+              <textarea name="body" required aria-label="Note" placeholder="What did you notice in this call?" />
+              <div className="row" style={{ marginTop: 8 }}>
+                <input type="text" name="author" defaultValue="reviewer" aria-label="Reviewer" style={{ width: 130 }} />
                 <button type="submit">Add note</button>
               </div>
             </form>

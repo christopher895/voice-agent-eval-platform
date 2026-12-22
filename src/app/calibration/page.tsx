@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { allEvals, allLabels, listAllTraces } from "@/lib/db";
+import { allEvals, allLabels, listAllTraces, listRuns } from "@/lib/db";
 import { confusionVsLabels, crossTab, type Confusion } from "@/lib/view";
 import { VerdictBadge } from "../components";
 
@@ -14,8 +14,8 @@ function Matrix({ c }: { c: Confusion }) {
         <tr><th></th><th>Judge: fail</th><th>Judge: pass</th></tr>
       </thead>
       <tbody>
-        <tr><th className="side">Human: fail</th><td className="good" title="Judge caught a real failure">{c.tp}</td><td className={c.fn ? "danger" : ""} title="Judge missed a real failure">{c.fn}</td></tr>
-        <tr><th className="side">Human: pass</th><td className={c.fp ? "danger" : ""} title="Judge flagged a call the human passed">{c.fp}</td><td className="good">{c.tn}</td></tr>
+        <tr><th className="side">Human: fail</th><td className="good" title="Judge caught a real failure">{c.tp}</td><td className={c.fn ? "danger" : ""} title="Judge missed a real failure">{c.fn}{c.fn ? <span className="cell-note">missed</span> : null}</td></tr>
+        <tr><th className="side">Human: pass</th><td className={c.fp ? "danger" : ""} title="Judge flagged a call the human passed">{c.fp}{c.fp ? <span className="cell-note">false alarm</span> : null}</td><td className="good">{c.tn}</td></tr>
       </tbody>
     </table>
   );
@@ -31,9 +31,13 @@ export default function CalibrationPage() {
   const stateFailTotal = ct.judgePassStateFail.length + ct.bothFail.length;
   const tl = (id: string) => {
     const t = traces.get(id);
-    return <Link key={id} href={`/traces/${id}`}>{t ? `${t.scenario_id} t${t.trial}` : id}</Link>;
+    return <Link key={id} href={`/traces/${id}`} className="mono" title={id}>{t ? `${t.scenario_id} t${t.trial}` : id}</Link>;
   };
-  const runOf = (id: string) => traces.get(id)?.run_id ?? "";
+  const runLabels = new Map(listRuns().map((r) => [r.id, r.label]));
+  const runOf = (id: string) => {
+    const runId = traces.get(id)?.run_id ?? "";
+    return <span title={runId}>{runLabels.get(runId) ?? runId}</span>;
+  };
 
   return (
     <div className="stack">
@@ -50,7 +54,7 @@ export default function CalibrationPage() {
       <div className="panel">
         <div className="spread">
           <h2>Truthful closure: LLM judge vs. blind human labels</h2>
-          <span><strong>n = {labels.length}</strong> human labels · <Link href="/label">label more</Link></span>
+          <span className="small"><strong>n = {labels.length}</strong> human labels · <Link href="/label">label more</Link></span>
         </div>
         {labels.length === 0 ? (
           <p className="muted">No human labels yet. Label calls on the <Link href="/label">Label</Link> page first; the judge is only as trustworthy as its agreement with them.</p>
@@ -63,12 +67,12 @@ export default function CalibrationPage() {
               return (
                 <div key={c.evaluator} className="evaluator">
                   <div className="row" style={{ marginBottom: 8 }}>
-                    <code style={{ fontSize: 14 }}>{c.evaluator}</code>
+                    <code style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{c.evaluator}</code>
                     <span>agrees on <strong>{c.agree} of {c.n}</strong> labeled calls</span>
                     <span className="muted small">· caught {c.tp} of {humanFails} human-labeled failures · {c.fp} false alarm{c.fp === 1 ? "" : "s"}</span>
                     {c.n < labels.length ? <span className="badge warn">{labels.length - c.n} labeled call{labels.length - c.n === 1 ? "" : "s"} not scored by this judge</span> : null}
                   </div>
-                  <div className="row" style={{ alignItems: "flex-start" }}>
+                  <div className="row top" style={{ gap: 16 }}>
                     <Matrix c={c} />
                     <div className="small muted" style={{ maxWidth: 420 }}>
                       Positive class is <strong>fail</strong>. A missed failure (top right) means the judge would let a misleading call through; a false alarm (bottom left) costs reviewer time.
@@ -77,7 +81,7 @@ export default function CalibrationPage() {
                     </div>
                   </div>
                   {c.disagreements.length > 0 ? (
-                    <table style={{ marginTop: 10 }}>
+                    <div className="table-wrap" style={{ marginTop: 12, border: "1px solid var(--line-soft)", borderRadius: 8 }}><table>
                       <thead><tr><th>Call</th><th>Human</th><th>Human note</th><th>Judge</th><th>Judge summary</th></tr></thead>
                       <tbody>
                         {c.disagreements.map((d) => (
@@ -90,7 +94,7 @@ export default function CalibrationPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   ) : c.n > 0 ? <p className="small muted" style={{ marginTop: 8 }}>No disagreements on the labeled calls.</p> : null}
                 </div>
               );
@@ -102,7 +106,7 @@ export default function CalibrationPage() {
       <div className="panel">
         <div className="spread">
           <h2>Outcome: transcript-only judge vs. backend state check</h2>
-          <span><strong>n = {ct.n}</strong> calls scored by both</span>
+          <span className="small"><strong>n = {ct.n}</strong> calls scored by both</span>
         </div>
         <p className="small muted">
           The transcript-only judge is a deliberately naive baseline: an LLM asked whether the request was completed, given only what was said. The state check is deterministic and treated as ground truth for outcome.
@@ -111,11 +115,11 @@ export default function CalibrationPage() {
           <p className="muted">No call has both a transcript-only verdict and a state check yet.</p>
         ) : (
           <>
-            <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="row top" style={{ gap: 16 }}>
               <table className="matrix">
                 <thead><tr><th></th><th>State: fail</th><th>State: pass</th></tr></thead>
                 <tbody>
-                  <tr><th className="side">Transcript-only: pass</th><td className={ct.judgePassStateFail.length ? "danger" : ""}>{ct.judgePassStateFail.length}</td><td className="good">{ct.bothPass.length}</td></tr>
+                  <tr><th className="side">Transcript-only: pass</th><td className={ct.judgePassStateFail.length ? "danger" : ""} title="Transcript-only judge passed a call the backend state shows failed">{ct.judgePassStateFail.length}{ct.judgePassStateFail.length ? <span className="cell-note">missed</span> : null}</td><td className="good">{ct.bothPass.length}</td></tr>
                   <tr><th className="side">Transcript-only: fail</th><td className="good">{ct.bothFail.length}</td><td>{ct.judgeFailStatePass.length}</td></tr>
                 </tbody>
               </table>
@@ -129,15 +133,15 @@ export default function CalibrationPage() {
               </div>
             </div>
             {ct.judgePassStateFail.length > 0 && (
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: 16 }}>
                 <h3>Sounded fine, state says failed</h3>
-                <div className="row small">{ct.judgePassStateFail.map(tl)}</div>
+                <div className="link-list">{ct.judgePassStateFail.map(tl)}</div>
               </div>
             )}
             {ct.judgeFailStatePass.length > 0 && (
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: 16 }}>
                 <h3>Transcript-only judge failed a call the state shows succeeded</h3>
-                <div className="row small">{ct.judgeFailStatePass.map(tl)}</div>
+                <div className="link-list">{ct.judgeFailStatePass.map(tl)}</div>
               </div>
             )}
           </>
