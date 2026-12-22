@@ -1,22 +1,20 @@
 import { SCENARIOS, scenarioSnapshot } from "@/lib/scenarios";
-import { ScenarioCard } from "../components";
+import { KindBadge, ScenarioCard, Tabs } from "../components";
 
-export default function ScenariosPage() {
-  const byWorkflow = ["scheduling", "refill"].map((w) => ({ w, items: SCENARIOS.filter((s) => s.workflow === w) }));
-  const kinds = SCENARIOS.reduce<Record<string, number>>((acc, s) => ((acc[s.kind] = (acc[s.kind] ?? 0) + 1), acc), {});
+export default async function ScenariosPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await searchParams;
+  const tab = sp.tab === "refill" ? "refill" : "scheduling";
+  const count = (w: string) => SCENARIOS.filter((s) => s.workflow === w).length;
+  const items = SCENARIOS.filter((s) => s.workflow === tab);
   return (
-    <div className="stack loose">
-      <div>
-        <h1>Scenarios</h1>
-        <div className="sub" style={{ marginBottom: 0 }}>
-          {SCENARIOS.length} synthetic scenarios across two workflows ({Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(", ")}). Each defines the acceptable final backend states, which is what calls are scored against.
-        </div>
-      </div>
-      {byWorkflow.map(({ w, items }) => (
-        <div key={w} className="stack">
-          <h2 style={{ textTransform: "capitalize", marginBottom: 0, fontSize: "var(--fs-xl)" }}>{w} <span className="muted" style={{ fontWeight: 400 }}>· {items.length}</span></h2>
-          {items.map((s) => <ScenarioCard key={s.id} s={scenarioSnapshot(s)} />)}
-        </div>
+    <div className="stack">
+      <h1>Test cases</h1>
+      <Tabs base="/scenarios" current={tab} tabs={[{ id: "scheduling", label: "Scheduling", count: count("scheduling") }, { id: "refill", label: "Refills", count: count("refill") }]} />
+      {items.map((s) => (
+        <details key={s.id} className="scn-row">
+          <summary><strong>{s.title}</strong> <KindBadge kind={s.kind} /> <span className="means">{s.successMeans}</span></summary>
+          <ScenarioCard s={scenarioSnapshot(s)} />
+        </details>
       ))}
     </div>
   );

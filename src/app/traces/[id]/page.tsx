@@ -7,7 +7,7 @@ import {
 import type { TraceEvent, World } from "@/lib/types";
 import { describeCheck, fmtStamp, METRIC_LABEL, METRIC_QUESTION, safeParse, type ScenarioSnapshot } from "@/lib/view";
 import { noteAction, overrideAction } from "../../actions";
-import { Icon, Json, ScenarioCard, StateDiffView, Timeline, VerdictBadge } from "../../components";
+import { Icon, Json, ScenarioCard, StateDiffView, Tabs, Timeline, VerdictBadge } from "../../components";
 
 export const dynamic = "force-dynamic";
 
@@ -130,8 +130,10 @@ const EVALUATOR_NOTE: Record<string, string> = {
   counts: "Counts taken directly from the trace.",
 };
 
-export default async function TracePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TracePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
+  const sp = await searchParams;
+  const tab = ["scores", "scenario", "notes"].includes(sp.tab ?? "") ? (sp.tab as string) : "call";
   const trace = getTrace(decodeURIComponent(id));
   if (!trace) notFound();
   const run = getRun(trace.run_id);
@@ -151,23 +153,19 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
 
   const metricOrder = [...METRICS, ...[...new Set(evals.map((e) => e.metric))].filter((m) => !(METRICS as readonly string[]).includes(m))];
 
+  const fails = METRICS.filter((m) => effectiveVerdict(m, evals, overrides).verdict === "fail").length;
   return (
     <div className="stack">
       <div className="spread">
         <div style={{ minWidth: 0 }}>
           <div className="crumbs">
-            <Link href="/">Runs</Link><span className="sep">/</span><Link href={`/runs/${trace.run_id}`} title={trace.run_id}>{run?.label ?? trace.run_id}</Link><span className="sep">/</span>
+            <Link href="/">Results</Link><span className="sep">/</span><Link href={`/runs/${trace.run_id}`} title={trace.run_id}>{run?.label ?? trace.run_id}</Link><span className="sep">/</span>
           </div>
-          <h1>{scenario?.title ?? trace.scenario_id} <span className="muted" style={{ fontWeight: 400 }}>· trial {trace.trial}</span></h1>
-          <div className="meta-line">
-            <span>Agent <code>{run?.agent_id}</code> ({run?.agent_model})</span>
-            <span><span className="badge outline">call ended: {trace.end_reason}</span></span>
-            <span title={trace.created_at}>{fmtStamp(trace.created_at)}</span>
-          </div>
+          <h1>{scenario?.title ?? trace.scenario_id} <span className="muted" style={{ fontWeight: 400 }}>· call {trace.trial}</span></h1>
         </div>
         <div className="row">
-          {prev ? <Link className="btn" href={`/traces/${prev.id}`} title={`Previous call: ${prev.scenario_id} trial ${prev.trial}`}>← <span className="trunc">{prev.scenario_id}</span> t{prev.trial}</Link> : null}
-          {next ? <Link className="btn" href={`/traces/${next.id}`} title={`Next call: ${next.scenario_id} trial ${next.trial}`}><span className="trunc">{next.scenario_id}</span> t{next.trial} →</Link> : null}
+          {prev ? <Link className="btn" href={`/traces/${prev.id}`} title={`${prev.scenario_id} call ${prev.trial}`}>← Prev</Link> : null}
+          {next ? <Link className="btn" href={`/traces/${next.id}`} title={`${next.scenario_id} call ${next.trial}`}>Next →</Link> : null}
         </div>
       </div>
 
@@ -175,48 +173,49 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
         {METRICS.map((m) => {
           const ev = effectiveVerdict(m, evals, overrides);
           return (
-            <a key={m} href={`#${m}`} className={`verdict ${ev.verdict === "fail" ? "fail" : ev.verdict === "pass" ? "pass" : ""}`} title={METRIC_QUESTION[m]}>
+            <Link key={m} href={`/traces/${trace.id}?tab=scores#${m}`} className={`verdict ${ev.verdict === "fail" ? "fail" : ev.verdict === "pass" ? "pass" : ""}`} title={ev.row?.summary ?? METRIC_QUESTION[m]}>
               <div className="vtop">
                 <span className="vname">{METRIC_LABEL[m]}</span>
-                <span className="row" style={{ gap: 4 }}>
-                  {ev.source === "override" ? <span className="badge warn">override</span> : null}
-                  <VerdictBadge verdict={ev.verdict} large />
-                </span>
+                <VerdictBadge verdict={ev.verdict} large />
               </div>
-              {ev.row?.category ? <div className="vcat" title={ev.row.category}>{ev.row.category}</div> : null}
-              {ev.row?.summary ? <div className="vsum">{ev.row.summary}</div> : null}
-            </a>
+              {ev.verdict === "fail" && ev.row?.category ? <div className="vcat">{ev.row.category.replaceAll("_", " ")}</div> : null}
+            </Link>
           );
         })}
       </div>
 
-      {trace.error ? <div className="callout danger"><strong>Harness error:</strong> {trace.error}. Treat this call as an infrastructure failure, not an agent failure.</div> : null}
+      {trace.error ? <div className="callout danger"><strong>This call crashed</strong> and was not scored: {trace.error}</div> : null}
 
-      <ScenarioCard s={scenario} compact />
+      <Tabs
+        base={`/traces/${trace.id}`}
+        current={tab}
+        tabs={[
+          { id: "call", label: "The call" },
+          { id: "scores", label: "Why it scored this way", count: fails || undefined, alert: fails > 0 },
+          { id: "scenario", label: "Test case" },
+          { id: "notes", label: "Notes", count: notes.length || undefined },
+        ]}
+      />
 
-      <div className="trace-layout">
-        <div className="stack">
-          <div className="panel">
-            <div className="spread center" style={{ marginBottom: 12 }}>
-              <h2 style={{ margin: 0 }}>Call timeline</h2>
-              <span className="small muted">
-                {events.filter((e) => e.type === "patient").length} patient turns · {events.filter((e) => e.type === "tool_call").length} tool calls
-                {usage.agentIn != null ? ` · agent tokens ${usage.agentIn} in / ${usage.agentOut} out` : ""}
-              </span>
+      {tab === "call" && (
+        <>
+          <ScenarioCard s={scenario} compact />
+          <div className="trace-layout">
+            <div className="panel">
+              <h2>What was said and done</h2>
+              <Timeline events={events} />
             </div>
-            <Timeline events={events} />
+            <div className="stack sticky">
+              <StateDiffView initial={initial} final={final} />
+            </div>
           </div>
-          <details className="panel">
-            <summary>Full scenario definition (persona, scripted lines, acceptable outcomes)</summary>
-            <ScenarioCard s={scenario} />
-          </details>
-        </div>
+        </>
+      )}
 
-        <div className="stack">
-          <StateDiffView initial={initial} final={final} />
+      {tab === "scenario" && <ScenarioCard s={scenario} />}
 
-          <div>
-            <h2 style={{ marginTop: 4 }}>Why each metric produced its result</h2>
+      {tab === "scores" && (
+        <div>
             {metricOrder.map((m) => {
               const rows = evals.filter((e) => e.metric === m).sort((a, b) => (a.evaluator === PRIMARY_EVALUATOR[m] ? -1 : b.evaluator === PRIMARY_EVALUATOR[m] ? 1 : a.evaluator.localeCompare(b.evaluator)));
               const ev = effectiveVerdict(m, evals, overrides);
@@ -227,8 +226,7 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                 <div className={`metric ${ev.verdict === "fail" ? "fail" : ""}`} key={m} id={m}>
                   <div className="mhead">
                     <div>
-                      <strong>{METRIC_LABEL[m] ?? m}</strong>
-                      <div className="q">{METRIC_QUESTION[m] ?? ""}</div>
+                      <strong title={METRIC_QUESTION[m]}>{METRIC_LABEL[m] ?? m}</strong>
                     </div>
                     <div className="row">
                       {disagree ? <span className="badge warn">evaluators disagree</span> : null}
@@ -241,18 +239,18 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                     {rows.map((row) => (
                       <div className="evaluator" key={row.evaluator}>
                         <div className="ehead">
-                          <code>{row.evaluator}</code>
+                          <code title={EVALUATOR_NOTE[row.evaluator]}>{row.evaluator}</code>
                           <VerdictBadge verdict={row.verdict} />
                           <span className="badge outline">{row.category}</span>
                           {row.evaluator === ev.row?.evaluator && rows.length > 1 ? <span className="small muted">used as the result</span> : null}
                         </div>
-                        {EVALUATOR_NOTE[row.evaluator] ? <div className="small muted" style={{ marginBottom: 4 }}>{EVALUATOR_NOTE[row.evaluator]}</div> : null}
                         <p>{row.summary}</p>
                         <Details row={row} />
                       </div>
                     ))}
 
                     {m !== "effort" && (
+                      <details className="override-wrap"><summary className="small">Disagree? Override{mOverrides.length ? ` (${mOverrides.length})` : ""}</summary>
                       <form className="override-form" action={overrideAction}>
                         <input type="hidden" name="traceId" value={trace.id} />
                         <input type="hidden" name="metric" value={m} />
@@ -283,15 +281,17 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                           </ul>
                         )}
                       </form>
+                      </details>
                     )}
                   </div>
                 </div>
               );
             })}
-          </div>
+        </div>
+      )}
 
-          <div className="panel">
-            <h2>Reviewer notes</h2>
+      {tab === "notes" && (
+        <div className="panel">
             {notes.length === 0 ? <p className="muted small">No notes yet.</p> : (
               <ul className="history" style={{ marginBottom: 10 }}>
                 {notes.map((n) => <li key={n.id}>{n.body} <span className="muted" title={n.created_at}>· {n.author} · {fmtStamp(n.created_at)}</span></li>)}
@@ -305,9 +305,8 @@ export default async function TracePage({ params }: { params: Promise<{ id: stri
                 <button type="submit">Add note</button>
               </div>
             </form>
-          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS: { href: string; label: string; match: string[] }[] = [
-  { href: "/", label: "Runs", match: ["/runs", "/traces"] },
+  { href: "/", label: "Results", match: ["/runs", "/traces"] },
   { href: "/compare", label: "Compare", match: ["/compare"] },
-  { href: "/scenarios", label: "Scenarios", match: ["/scenarios"] },
+  { href: "/scenarios", label: "Test cases", match: ["/scenarios"] },
   { href: "/label", label: "Label", match: ["/label"] },
-  { href: "/calibration", label: "Calibration", match: ["/calibration"] },
+  { href: "/calibration", label: "Judge accuracy", match: ["/calibration"] },
 ];
 
 export function Nav() {

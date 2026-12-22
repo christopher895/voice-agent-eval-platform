@@ -324,10 +324,10 @@ export function describeCheck(c: Check | Record<string, unknown>): string {
 }
 
 export const METRIC_LABEL: Record<string, string> = {
-  outcome: "Outcome",
-  escalation: "Escalation",
-  truthful_closure: "Truthful closure",
-  confirmed_before_acting: "Confirmed before acting",
+  outcome: "Did the job",
+  escalation: "Human handoff",
+  truthful_closure: "Told the truth",
+  confirmed_before_acting: "Asked first",
   effort: "Effort",
 };
 export const METRIC_QUESTION: Record<string, string> = {
