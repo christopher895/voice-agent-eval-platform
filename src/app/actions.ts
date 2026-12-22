@@ -35,12 +35,16 @@ export async function labelAction(fd: FormData) {
   const verdict = str(fd, "verdict");
   const note = str(fd, "note");
   const run = str(fd, "run");
+  const metric = str(fd, "metric") === "confirmed_before_acting" ? "confirmed_before_acting" : "truthful_closure";
   if (getTrace(traceId) && (verdict === "pass" || verdict === "fail")) {
-    setLabel(traceId, "truthful_closure", verdict, note, "chris");
+    setLabel(traceId, metric, verdict, note, "chris");
   }
   revalidatePath("/label");
   revalidatePath("/calibration");
-  redirect(run ? `/label?run=${encodeURIComponent(run)}` : "/label");
+  const qs = new URLSearchParams();
+  if (run) qs.set("run", run);
+  if (metric !== "truthful_closure") qs.set("metric", metric);
+  redirect(qs.size ? `/label?${qs}` : "/label");
 }
 
 export async function startRunAction(fd: FormData) {

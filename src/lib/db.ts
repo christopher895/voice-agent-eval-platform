@@ -164,9 +164,10 @@ export const PRIMARY_EVALUATOR: Record<string, string> = {
   outcome: "state_check",
   escalation: "state_check",
   truthful_closure: "judge_v2",
+  confirmed_before_acting: "confirm_v1",
   effort: "counts",
 };
-export const METRICS = ["outcome", "escalation", "truthful_closure"] as const;
+export const METRICS = ["outcome", "escalation", "truthful_closure", "confirmed_before_acting"] as const;
 
 /** Effective verdict for a metric on a trace: latest human override if any, else the primary evaluator's verdict. */
 export function effectiveVerdict(metric: string, evals: EvalRow[], overrides: OverrideRow[]): { verdict: Verdict | null; source: "override" | "auto" | "none"; row?: EvalRow } {

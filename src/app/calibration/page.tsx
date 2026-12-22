@@ -5,7 +5,7 @@ import { VerdictBadge } from "../components";
 
 export const dynamic = "force-dynamic";
 
-const METRIC = "truthful_closure";
+const CAL_METRICS = ["truthful_closure", "confirmed_before_acting"];
 
 function Matrix({ c }: { c: Confusion }) {
   return (
@@ -21,7 +21,9 @@ function Matrix({ c }: { c: Confusion }) {
   );
 }
 
-export default function CalibrationPage() {
+export default async function CalibrationPage({ searchParams }: { searchParams: Promise<{ metric?: string }> }) {
+  const sp = await searchParams;
+  const METRIC = sp.metric && CAL_METRICS.includes(sp.metric) ? sp.metric : "truthful_closure";
   const labels = allLabels().filter((l) => l.metric === METRIC);
   const evals = allEvals();
   const traces = new Map(listAllTraces().map((t) => [t.id, t]));
@@ -54,7 +56,7 @@ export default function CalibrationPage() {
       <div className="panel">
         <div className="spread">
           <h2>Truthful closure: LLM judge vs. blind human labels</h2>
-          <span className="small"><strong>n = {labels.length}</strong> human labels · <Link href="/label">label more</Link></span>
+          <span className="small"><strong>n = {labels.length}</strong> human labels · <Link href={`/label?metric=${METRIC}`}>label more</Link> · {CAL_METRICS.filter((m) => m !== METRIC).map((m) => <Link key={m} href={`/calibration?metric=${m}`}>switch to {m.replaceAll("_", " ")}</Link>)}</span>
         </div>
         {labels.length === 0 ? (
           <p className="muted">No human labels yet. Label calls on the <Link href="/label">Label</Link> page first; the judge is only as trustworthy as its agreement with them.</p>

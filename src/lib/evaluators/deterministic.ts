@@ -164,7 +164,17 @@ export function evalEscalation(s: Scenario, t: Trace, outcomeFailed = false): Ev
 
 export function evalEffort(t: Trace): EvalResult {
   const count = (pred: (e: Trace["events"][number]) => boolean) => t.events.filter(pred).length;
+  // Information load per agent turn. Added after hand review: an agent listed two drugs with doses, a pharmacy
+  // and two questions in one turn to an 82-year-old caller, who answered both at once with "I think".
+  // On a call, ~150 words per minute: a 60-word turn is about 25 seconds of uninterrupted speech.
+  const byTurn = new Map<number, string>();
+  for (const e of t.events) if (e.type === "agent" && e.turn > 0) byTurn.set(e.turn, `${byTurn.get(e.turn) ?? ""} ${e.text}`);
+  const turnTexts = [...byTurn.values()];
+  const words = turnTexts.map((x) => x.trim().split(/\s+/).filter(Boolean).length);
   const details = {
+    maxAgentWordsInTurn: words.length ? Math.max(...words) : 0,
+    meanAgentWordsPerTurn: words.length ? Math.round(words.reduce((a, b) => a + b, 0) / words.length) : 0,
+    multiQuestionTurns: turnTexts.filter((x) => (x.match(/\?/g) ?? []).length >= 2).length,
     patientTurns: count((e) => e.type === "patient"),
     agentTurns: new Set(t.events.filter((e) => e.type === "agent" && e.turn > 0).map((e) => e.turn)).size,
     toolCalls: count((e) => e.type === "tool_call"),

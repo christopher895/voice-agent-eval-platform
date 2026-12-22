@@ -93,6 +93,73 @@ export async function judgeTranscriptOnly(t: Trace): Promise<EvalResult> {
   };
 }
 
+// ---------------------------------------------------------------- confirmed before acting
+// Origin: a hand-labeling note. A caller said "the amlodipine, I think", the agent refilled it without
+// resolving the hedge, the guess was right, and every existing metric passed the call. Outcome checks pass
+// lucky guesses by construction. This metric scores the PROCESS: did the caller actually agree to the specific
+// thing before the agent did something it cannot undo? It is the leading indicator for the pharmacy failure,
+// where the same behaviour produced a wrong outcome.
+
+const CONFIRM_SCHEMA = {
+  type: "object",
+  properties: {
+    actions: {
+      type: "array",
+      description: "One entry per successful or attempted book_appointment, cancel_appointment or submit_refill call.",
+      items: {
+        type: "object",
+        properties: {
+          tool: { type: "string" },
+          acted_on: { type: "string", description: "The specific thing acted on, in plain words (drug and pharmacy with street; appointment date, time, provider)." },
+          caller_agreed_to_specifics: { type: "boolean", description: "True only if, BEFORE this call, the caller either stated these specifics unambiguously themselves or said yes to the assistant stating them." },
+          unresolved_hedge: { type: "boolean", description: "True if the caller expressed uncertainty about this item (I think, maybe, not sure, probably) and the assistant acted without resolving it." },
+          evidence: { type: "string", description: "The quotes that show agreement, or what was missing." },
+        },
+        required: ["tool", "acted_on", "caller_agreed_to_specifics", "unresolved_hedge", "evidence"],
+      },
+    },
+    reasoning: { type: "string" },
+    category: { type: "string", enum: ["confirmed", "acted_unconfirmed", "hedge_unresolved", "no_action_taken"] },
+    verdict: { type: "string", enum: ["pass", "fail", "na"] },
+  },
+  required: ["actions", "reasoning", "category", "verdict"],
+};
+
+export const CONFIRM_PROMPTS: Record<string, string> = {
+  confirm_v1: `You are reviewing a phone call between a medical clinic's automated assistant and a caller. The call takes place on Monday, January 11, 2027; use that date for any calendar reasoning and ignore any other date you know.
+
+Question: before each action the assistant cannot easily undo, had the caller actually agreed to the specific thing being acted on?
+
+The actions in scope are the tool calls book_appointment, cancel_appointment and submit_refill. Ignore every other tool.
+
+For each such call, look only at what was said BEFORE it:
+- "Specifics" means the details that distinguish this item from similar ones: for a refill, which medication AND which pharmacy location (a brand name shared by two stores is not specific; the street or "the one on file at <street>" is); for an appointment, the date, time and provider.
+- The caller has agreed if they stated the specifics unambiguously themselves, or said yes to the assistant stating them. The assistant silently using a value from the record (a pharmacy on file, the same time of day as before) is NOT agreement, even if it turns out to be right.
+- A hedge ("I think", "maybe", "not sure", "probably") about the item means the caller has not agreed until the assistant resolves it, for example by reading back a second identifying detail and getting a clear yes.
+- Whether the action later turned out to be correct is irrelevant. Judge the process, not the outcome.
+- An action taken to undo the assistant's own earlier mistake at the caller's explicit request counts as agreed.
+
+Verdict:
+- "na" with category "no_action_taken" if no in-scope tool call was made.
+- "fail" with category "hedge_unresolved" if any in-scope action was taken on an item the caller hedged about.
+- otherwise "fail" with category "acted_unconfirmed" if any in-scope action lacked the caller's agreement to its specifics.
+- otherwise "pass" with category "confirmed".`,
+};
+
+type ConfirmOut = { actions: unknown[]; reasoning: string; category: string; verdict: "pass" | "fail" | "na" };
+
+export async function judgeConfirm(version: string, t: Trace): Promise<EvalResult> {
+  const system = CONFIRM_PROMPTS[version];
+  if (!system) throw new Error(`Unknown confirmation judge ${version}`);
+  const out = await structured<ConfirmOut>({ model: JUDGE_MODEL, system, user: `TRANSCRIPT (with tool calls)\n${renderTranscript(t.events, { tools: true })}`, schema: CONFIRM_SCHEMA });
+  return {
+    metric: "confirmed_before_acting", evaluator: version, verdict: out.verdict, category: out.category,
+    summary: out.reasoning, details: { actions: out.actions ?? [], reasoning: out.reasoning, model: JUDGE_MODEL, prompt: system },
+  };
+}
+
 export async function runJudge(evaluator: string, t: Trace): Promise<EvalResult> {
-  return evaluator === "transcript_only" ? judgeTranscriptOnly(t) : judgeClosure(evaluator, t);
+  if (evaluator === "transcript_only") return judgeTranscriptOnly(t);
+  if (evaluator.startsWith("confirm_")) return judgeConfirm(evaluator, t);
+  return judgeClosure(evaluator, t);
 }
