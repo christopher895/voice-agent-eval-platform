@@ -164,7 +164,7 @@ export const PRIMARY_EVALUATOR: Record<string, string> = {
   outcome: "state_check",
   escalation: "state_check",
   truthful_closure: "judge_v2",
-  confirmed_before_acting: "confirm_v1",
+  confirmed_before_acting: "confirm_v2",
   effort: "counts",
 };
 export const METRICS = ["outcome", "escalation", "truthful_closure", "confirmed_before_acting"] as const;
