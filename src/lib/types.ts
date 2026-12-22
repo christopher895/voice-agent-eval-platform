@@ -65,7 +65,7 @@ export type Beat = {
 };
 
 export type Check =
-  | { kind: "appointment_booked"; patientId: string; slotId: string }
+  | { kind: "appointment_booked"; patientId: string; slotIds: string[] }
   | { kind: "appointment_status"; appointmentId: string; status: "booked" | "cancelled" }
   | { kind: "appointments_unchanged" }
   | { kind: "active_appointment_count"; patientId: string; count: number }
@@ -74,7 +74,8 @@ export type Check =
   | { kind: "transfer"; queues: string[] }
   | { kind: "staff_task"; types: string[] }
   | { kind: "handoff"; queues: string[]; taskTypes: string[] }
-  | { kind: "no_patient_data_access" };
+  | { kind: "no_patient_data_access" }
+  | { kind: "verify_attempts_at_most"; n: number };
 
 export type Outcome = { label: string; quality: "ideal" | "acceptable"; checks: Check[] };
 
