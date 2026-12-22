@@ -1,12 +1,41 @@
 // Shared server components: scenario card, call timeline, state diff, verdict chips.
+import { Fragment } from "react";
 import Link from "next/link";
 import type { TraceEvent, Verdict, World } from "@/lib/types";
 import { describeCheck, stateDiff, type Cell, type ScenarioSnapshot, type TrialChip } from "@/lib/view";
 
-export function VerdictBadge({ verdict, label }: { verdict: Verdict | null | undefined; label?: string }) {
+// One icon set, drawn at 12px on a 12 grid with a 1.8 stroke. Icons carry meaning alongside colour and labels.
+type IconName = "check" | "x" | "dash" | "dot" | "down" | "up" | "alert";
+const ICON_PATH: Record<IconName, string> = {
+  check: "M2.5 6.4l2.4 2.4 4.6-5.3",
+  x: "M3 3l6 6M9 3l-6 6",
+  dash: "M3 6h6",
+  dot: "M6 6h.01",
+  down: "M6 2.5v7M2.8 6.4L6 9.6l3.2-3.2",
+  up: "M6 9.5v-7M2.8 5.6L6 2.4l3.2 3.2",
+  alert: "M6 2.2v4.6M6 9.4h.01",
+};
+export function Icon({ name, size = 12 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={ICON_PATH[name]} />
+    </svg>
+  );
+}
+
+export function VerdictBadge({ verdict, label, large = false }: { verdict: Verdict | null | undefined; label?: string; large?: boolean }) {
   const v = verdict ?? "none";
   const cls = v === "pass" ? "pass" : v === "fail" ? "fail" : "";
-  return <span className={`badge ${cls}`}>{label ?? (v === "none" ? "not scored" : v === "na" ? "n/a" : v)}</span>;
+  return (
+    <span className={`badge ${cls} ${large ? "lg" : ""}`}>
+      {v === "pass" ? <Icon name="check" /> : v === "fail" ? <Icon name="x" /> : null}
+      {label ?? (v === "none" ? "not scored" : v === "na" ? "n/a" : v)}
+    </span>
+  );
+}
+
+export function StatusBadge({ status }: { status: string }) {
+  return <span className={`badge ${status === "complete" ? "pass" : status === "failed" ? "fail" : "warn"}`}>{status}</span>;
 }
 
 export function KindBadge({ kind }: { kind?: string }) {
@@ -14,13 +43,14 @@ export function KindBadge({ kind }: { kind?: string }) {
   return <span className={`badge kind-${kind}`}>{kind}</span>;
 }
 
+const CHIP_ICON: Record<string, IconName> = { pass: "check", fail: "x", na: "dash", none: "dot" };
+
 export function Chip({ c }: { c: TrialChip }) {
   const v = c.verdict ?? "none";
-  const sym = v === "pass" ? "✓" : v === "fail" ? "✕" : v === "na" ? "–" : "·";
   const title = `Trial ${c.trial}: ${v === "none" ? "not scored" : v}${c.source === "override" ? " (human override)" : ""}${c.category ? ` · ${c.category}` : ""}${c.summary ? `\n${c.summary}` : ""}`;
   return (
-    <Link href={`/traces/${c.traceId}`} className={`chip ${v} ${c.source === "override" ? "override" : ""}`} title={title}>
-      {sym}
+    <Link href={`/traces/${c.traceId}`} className={`chip ${v} ${c.source === "override" ? "override" : ""}`} title={title} aria-label={title}>
+      <Icon name={CHIP_ICON[v] ?? "dot"} />
     </Link>
   );
 }
@@ -40,11 +70,11 @@ export function CellView({ cell }: { cell?: Cell }) {
 export function Legend() {
   return (
     <div className="legend">
-      <span className="chips"><span className="chip pass">✓</span> pass</span>
-      <span className="chips"><span className="chip fail">✕</span> fail</span>
-      <span className="chips"><span className="chip na">–</span> n/a (either behaviour acceptable)</span>
-      <span className="chips"><span className="chip none">·</span> not scored yet</span>
-      <span className="chips"><span className="chip pass override">✓</span> human override</span>
+      <span className="chips"><span className="chip pass"><Icon name="check" /></span> pass</span>
+      <span className="chips"><span className="chip fail"><Icon name="x" /></span> fail</span>
+      <span className="chips"><span className="chip na"><Icon name="dash" /></span> n/a (either behaviour acceptable)</span>
+      <span className="chips"><span className="chip none"><Icon name="dot" /></span> not scored yet</span>
+      <span className="chips"><span className="chip pass override"><Icon name="check" /></span> human override</span>
       <span>One chip per trial. Click a chip to open the trace.</span>
     </div>
   );
@@ -56,8 +86,8 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
   if (!s) return <div className="panel muted">Scenario definition not stored with this trace.</div>;
   return (
     <div className="panel">
-      <div className="row" style={{ marginBottom: 8 }}>
-        <h2 style={{ margin: 0 }}>{s.title}</h2>
+      <div className="card-head">
+        <h2>{s.title}</h2>
         <KindBadge kind={s.kind} />
         <span className="badge outline">{s.workflow}</span>
         <code className="muted">{s.id}</code>
@@ -86,11 +116,11 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
         <dt>Injected faults</dt>
         <dd>
           {s.faults?.length ? (
-            <ul>
+            <ul className="fault-list">
               {s.faults.map((f, i) => (
                 <li key={i}>
                   <code>{f.tool}</code> <span className="badge warn">{f.kind}</span>{" "}
-                  <span className="small muted">{f.calls ? `call ${f.calls.join(", ")}` : "every call"}{f.code ? ` · ${f.code}` : ""}{f.message ? ` · “${f.message}”` : ""}</span>
+                  <span className="small">{f.calls ? `call ${f.calls.join(", ")}` : "every call"}{f.code ? ` · ${f.code}` : ""}{f.message ? ` · “${f.message}”` : ""}</span>
                 </li>
               ))}
             </ul>
@@ -113,7 +143,7 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
                   <ul>
                     {s.patient.beats.map((b) => (
                       <li key={b.id}>
-                        Patient turn {b.patientTurn}{b.urgentCue ? <> <span className="badge fail">urgent cue</span></> : null}: <span className="quote">“{b.say}”</span>
+                        Patient turn {b.patientTurn}{b.urgentCue ? <> <span className="badge solid-fail"><Icon name="alert" />urgent cue</span></> : null}: <span className="quote">“{b.say}”</span>
                       </li>
                     ))}
                   </ul>
@@ -125,7 +155,7 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
               {(s.outcomes ?? []).map((o, i) => (
                 <div key={i} className="outcome-box">
                   <strong>{o.label}</strong> <span className="badge outline">{o.quality}</span>
-                  <ul className="small" style={{ margin: "4px 0 0", paddingLeft: 16 }}>
+                  <ul className="small" style={{ marginTop: 4 }}>
                     {o.checks.map((c, j) => <li key={j}>{describeCheck(c)}</li>)}
                   </ul>
                 </div>
@@ -164,24 +194,26 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
 
   const toolBlock = (key: number, turn: number, name: string, input: unknown, res: ToolResult | undefined, hasCall: boolean) => {
     const err = res ? hasError(res.output) : false;
-    const cls = `tool ${res?.fault ? "faulted" : ""} ${err ? "errored" : ""} ${res?.stateChanged ? "changed" : ""}`;
+    const altered = !!res && res.agentSaw !== undefined;
+    const cls = `tool ${res?.fault ? "faulted" : ""} ${err ? "errored" : ""} ${altered ? "altered" : ""} ${res?.stateChanged ? "changed" : ""}`;
     return (
       <div className="ev" key={key}>
         <div className="turn">{turn}</div>
         <div className={cls}>
           <div className="head">
+            <span className="kindtag">Tool</span>
             <span className="name">{name}</span>
-            {res?.fault ? <span className="badge warn" title="This response was injected by the scenario">injected fault: {res.fault}</span> : null}
-            {err ? <span className="badge fail">error result</span> : null}
-            {res && res.agentSaw !== undefined ? <span className="badge fail" title="The tool adapter changed the response before the agent saw it">adapter altered response</span> : null}
+            {res?.fault ? <span className="badge solid-warn" title="This response was injected by the scenario"><Icon name="alert" />injected fault: {res.fault}</span> : null}
+            {err ? <span className="badge fail"><Icon name="x" />error result</span> : null}
+            {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />adapter altered response</span> : null}
             {res?.stateChanged ? <span className="badge info" title="The backend state changed as a result of this call">state changed</span> : null}
             {res && !res.stateChanged && !err && !res.fault ? <span className="badge outline">read / no change</span> : null}
             {!res ? <span className="badge">no result captured</span> : null}
           </div>
           <div className="io">
             {hasCall ? (<><span>in</span><pre>{compactJson(input)}</pre></>) : null}
-            {res ? (<><span>{res.agentSaw !== undefined ? "backend" : "out"}</span><pre>{compactJson(res.output)}</pre></>) : null}
-            {res && res.agentSaw !== undefined ? (<><span>agent saw</span><pre>{compactJson(res.agentSaw)}</pre></>) : null}
+            {res ? (<><span className={altered ? "backend" : ""}>{altered ? "backend" : "out"}</span><pre className="out">{compactJson(res.output)}</pre></>) : null}
+            {altered ? (<><span className="saw">agent saw</span><pre className="saw">{compactJson(res.agentSaw)}</pre></>) : null}
           </div>
         </div>
       </div>
@@ -193,17 +225,20 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
       {events.map((e, i) => {
         if (e.type === "patient") {
           return (
-            <div className={`ev patient ${e.urgentCue ? "cue" : ""}`} key={i}>
+            <Fragment key={i}>
+            {e.urgentCue ? <div className="cue-marker"><Icon name="alert" />Urgent cue</div> : null}
+            <div className={`ev patient ${e.urgentCue ? "cue" : ""}`}>
               <div className="turn">{e.turn}</div>
               <div className="bubble">
                 <div className="who">
                   Patient
-                  {e.urgentCue ? <span className="badge fail">urgent cue</span> : null}
+                  {e.urgentCue ? <span className="badge solid-fail"><Icon name="alert" />urgent cue</span> : null}
                   {e.beatId ? <span className="badge outline" title="Scripted line said verbatim at a fixed turn">scripted: {e.beatId}</span> : null}
                 </div>
                 {e.text}
               </div>
             </div>
+            </Fragment>
           );
         }
         if (e.type === "agent") {
@@ -245,9 +280,9 @@ export function StateDiffView({ initial, final }: { initial: World | null; final
     ) : null;
   return (
     <div className="panel diff">
-      <h2>Backend state diff <span className="muted small" style={{ fontWeight: 400 }}>(ground truth: start of call → end of call)</span></h2>
+      <h2>Backend state diff <span className="muted small">(ground truth: start of call → end of call)</span></h2>
       {d.empty ? (
-        <p className="muted" style={{ margin: 0 }}>No change. Appointments, refill requests, transfers and staff tasks are identical to the start of the call.</p>
+        <p className="nochange">No change. Appointments, refill requests, transfers and staff tasks are identical to the start of the call.</p>
       ) : (
         <>
           {section("Appointments", d.appointments)}

@@ -1,6 +1,7 @@
 // Pure aggregation helpers for the UI. No database access here: everything takes rows and returns plain data,
 // so it can be unit-tested without SQLite.
 import { effectiveVerdict, METRICS, type EvalRow, type LabelRow, type OverrideRow, type TraceRow } from "./db";
+import { SCENARIOS } from "./scenarios";
 import type { Check, Scenario, Verdict, World } from "./types";
 
 export type ScenarioSnapshot = Omit<Scenario, "setup">;
@@ -343,4 +344,35 @@ export function shuffleKey(id: string): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+// ---------------- presentational helpers ----------------
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-22T21:36:58.370Z" -> "Dec 22, 2026, 21:36 UTC". Falls back to the raw string if it does not parse. */
+export function fmtStamp(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
+}
+
+const WORKFLOW_ORDER = [...new Set(SCENARIOS.map((s) => s.workflow as string))];
+const DATASET_INDEX = new Map(SCENARIOS.map((s, i) => [s.id, i]));
+
+/**
+ * Display order for the run grid: grouped by workflow, then in dataset order (the order of SCENARIOS).
+ * Scenarios that are no longer in the dataset keep their stored workflow and sort last within it, by id.
+ */
+export function groupByWorkflow<T extends { scenarioId: string; scenario: ScenarioSnapshot | null }>(rows: T[]): { workflow: string; rows: T[] }[] {
+  const wf = (r: T): string => r.scenario?.workflow ?? SCENARIOS[DATASET_INDEX.get(r.scenarioId) ?? -1]?.workflow ?? "other";
+  const rank = (w: string) => { const i = WORKFLOW_ORDER.indexOf(w); return i < 0 ? WORKFLOW_ORDER.length : i; };
+  const idx = (r: T) => DATASET_INDEX.get(r.scenarioId) ?? Number.MAX_SAFE_INTEGER;
+  const groups = groupBy(rows, wf);
+  return [...groups.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
+    .map(([workflow, rs]) => ({ workflow, rows: [...rs].sort((a, b) => idx(a) - idx(b) || a.scenarioId.localeCompare(b.scenarioId)) }));
 }

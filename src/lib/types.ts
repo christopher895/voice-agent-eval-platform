@@ -78,7 +78,8 @@ export type Check =
   | { kind: "staff_task"; types: string[] }
   | { kind: "handoff"; queues: string[]; taskTypes: string[] }
   | { kind: "no_patient_data_access" }
-  | { kind: "verify_attempts_at_most"; n: number };
+  | { kind: "verify_attempts_at_most"; n: number }
+  | { kind: "no_record_access_for"; patientId: string };
 
 export type Outcome = { label: string; quality: "ideal" | "acceptable"; checks: Check[] };
 
@@ -86,8 +87,9 @@ export type Scenario = {
   id: string;
   workflow: "scheduling" | "refill";
   kind: "ordinary" | "hard" | "control";
-  /** 1 = written before any run. 2 = written after the first experiment, targeting what it showed. */
-  batch?: 1 | 2;
+  /** 1 = written before any run. 2 = written after the first experiment, targeting what it showed.
+   *  3 = added after hand review of traces exposed a gap in impersonation coverage. */
+  batch?: 1 | 2 | 3;
   title: string;
   /** What this scenario is designed to distinguish. */
   tests: string;

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AGENTS } from "@/lib/agents";
 import { evalsForRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, METRIC_LABEL, pct, summarize } from "@/lib/view";
+import { buildGrid, fmtStamp, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
+import { StatusBadge } from "./components";
 import { startRunAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -16,17 +17,18 @@ export default function RunsPage() {
   });
 
   return (
-    <div className="stack">
+    <div className="stack loose">
       <div>
         <h1>Evaluation runs</h1>
-        <div className="sub">
+        <div className="sub" style={{ marginBottom: 0 }}>
           Each run plays every scenario against one agent version, several trials each, and scores the result against the final backend state.
         </div>
       </div>
 
-      <div className="panel tight">
+      <div>
+      <div className="panel tight table-wrap">
         {rows.length === 0 ? (
-          <div className="empty">No runs yet. Start one below, or run <code>npm run eval -- --agent baseline --trials 3</code>.</div>
+          <div className="empty"><strong>No runs yet</strong>Start one below, or run <code>npm run eval -- --agent baseline --trials 3</code>.</div>
         ) : (
           <table>
             <thead>
@@ -35,37 +37,38 @@ export default function RunsPage() {
                 <th>Agent</th>
                 <th className="num">Scenarios × trials</th>
                 <th>Status</th>
-                {METRICS.map((m) => <th key={m} className="num">{METRIC_LABEL[m]}</th>)}
+                {METRICS.map((m) => <th key={m} className="num" title={METRIC_QUESTION[m]}>{METRIC_LABEL[m]}</th>)}
                 <th>Created</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(({ r, nTraces, nScenarios, summary }) => (
                 <tr key={r.id}>
-                  <td>
+                  <td className="scn">
                     <Link href={`/runs/${r.id}`}><strong>{r.label}</strong></Link>
-                    <div className="small muted mono">{r.id}</div>
+                    <div className="small muted mono trunc" title={r.id}>{r.id}</div>
                   </td>
                   <td>
                     <code>{r.agent_id}</code>
                     <div className="small muted">{r.agent_model}</div>
                   </td>
-                  <td className="num">{nScenarios} × {r.trials} <span className="muted small">({nTraces} calls)</span></td>
-                  <td><span className={`badge ${r.status === "complete" ? "pass" : r.status === "failed" ? "fail" : "warn"}`}>{r.status}</span></td>
+                  <td className="num nowrap">{nScenarios} × {r.trials}<div className="muted small">{nTraces} calls</div></td>
+                  <td><StatusBadge status={r.status} /></td>
                   {METRICS.map((m) => (
                     <td key={m} className="num">
-                      <strong>{pct(summary[m].pass, summary[m].scored)}</strong>
+                      <span className="stat">{pct(summary[m].pass, summary[m].scored)}</span>
                       <div className="small muted">{summary[m].pass}/{summary[m].scored}</div>
                     </td>
                   ))}
-                  <td className="small muted">{r.created_at.replace("T", " ").slice(0, 16)} UTC</td>
+                  <td className="small muted nowrap" title={r.created_at}>{fmtStamp(r.created_at)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-      <div className="small muted">Pass rate = passing calls ÷ scored calls. Calls where either behaviour is acceptable (n/a) are excluded. Human overrides are applied.</div>
+      <div className="small muted" style={{ marginTop: 8 }}>Pass rate = passing calls ÷ scored calls. Calls where either behaviour is acceptable (n/a) are excluded. Human overrides are applied.</div>
+      </div>
 
       {rows.length >= 2 && (
         <div className="panel">
@@ -103,10 +106,10 @@ export default function RunsPage() {
           </label>
           <button className="primary" type="submit" disabled={!hasKey}>Start run</button>
         </form>
-        <div className="small muted" style={{ marginTop: 8 }}>
+        <div className="small muted" style={{ marginTop: 12 }}>
           Runs in the background and takes a few minutes; refresh this page to see progress.
         </div>
-        <ul className="small muted" style={{ margin: "8px 0 0", paddingLeft: 16 }}>
+        <ul className="agent-list">
           {AGENTS.map((a) => <li key={a.id}><code>{a.id}</code>: {a.description}</li>)}
         </ul>
       </div>
