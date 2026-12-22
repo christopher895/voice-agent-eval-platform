@@ -35,6 +35,12 @@ async function main() {
       const trace = await runScenario(s, agent, SIM_MODEL, trial);
       const traceId = `${runId}__${s.id}__t${trial}`;
       saveTrace(runId, traceId, trace, scenarioSnapshot(s));
+      if (trace.error) {
+        // A harness failure is not an agent failure. Store the trace for debugging but do not score it.
+        done += 1;
+        console.log(`  [${done}/${jobs.length}] ${s.id} t${trial}: HARNESS ERROR, not scored: ${trace.error}`);
+        return;
+      }
       const results = runDeterministic(s, trace);
       for (const j of judges) {
         try {
