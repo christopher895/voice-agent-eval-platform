@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AGENTS } from "@/lib/agents";
 import { evalsForRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
 import { SCENARIOS } from "@/lib/scenarios";
-import { buildGrid, METRIC_HOW, METRIC_LABEL, pct, summarize, type GridRow } from "@/lib/view";
+import { buildGrid, METRIC_HOW, METRIC_LABEL, pct, runName, summarize, type GridRow } from "@/lib/view";
 import { StatusBadge } from "./components";
 import { startRunAction } from "./actions";
 
@@ -30,7 +30,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const agent = BASES.includes(sp.agent ?? "") ? (sp.agent as string) : null;
   const q = (m?: string) => { const parts = [agent ? `agent=${agent}` : "", m ? `m=${m}` : ""].filter(Boolean); return parts.length ? `/?${parts.join("&")}` : "/"; };
 
+  // Runs still in progress are listed in a banner and kept out of the scores until they finish.
+  const inProgress = listRuns().filter((r) => r.status === "running").map((r) => ({ r, n: listTraces(r.id).length }));
   const runs = listRuns()
+    .filter((r) => r.status === "complete")
     .map((r) => {
       const traces = listTraces(r.id);
       const grid = buildGrid(traces, evalsForRun(r.id), overridesForRun(r.id));
@@ -109,6 +112,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : agent ? `Agent ${SHORT[agent].name}` : "How each agent did"}</h1>
         {tab === "new" || agent ? <Link className="btn" href="/">← Back to dashboard</Link> : <Link className="btn primary" href="/?tab=new">Start a run</Link>}
       </div>
+
+      {tab === "dash" && inProgress.length > 0 && (
+        <div className="panel">
+          <strong>Running now</strong> <span className="muted small">(not counted in the scores until finished; refresh to update)</span>
+          <ul className="agent-list">
+            {inProgress.map(({ r, n }) => <li key={r.id}><Link href={`/runs/${r.id}`}>{runName(r.agent_id, r.label)}</Link>: {n} calls so far</li>)}
+          </ul>
+        </div>
+      )}
 
       {tab === "dash" && runs.length === 0 && <div className="panel empty"><strong>No runs yet</strong><Link href="/?tab=new">Start one</Link></div>}
 
