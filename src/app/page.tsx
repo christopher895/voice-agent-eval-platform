@@ -53,7 +53,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const s = SHORT[agentId];
     return s ? { title: `Agent ${s.name}`, note: s.note, tools: s.tools } : { title: label, note: "", tools: "healthy" as const };
   };
-  const groups = (["healthy", "broken"] as const).map((tools) => ({ tools, items: runs.filter((x) => nameOf(x.r.agent_id, x.r.label).tools === tools) })).filter((g) => g.items.length);
   
   // Test cases with at least one failing call on the selected metric, and which agent versions they fail on.
   const failing = SCENARIOS.map((sc) => {
@@ -118,24 +117,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="panel">
             <h2>{metric === "all" ? "Calls passing all checks" : `${label(metric)}: calls passed`}</h2>
             <div className="bars">
-              {groups.map((g) => [
-                <div key={g.tools} className="bargroup">{g.tools === "healthy" ? "Clinic system working" : "Clinic system broken on purpose"}</div>,
-                ...g.items.map(({ r, summary }) => {
-                  const s = summary[metric];
-                  const nm = nameOf(r.agent_id, r.label);
-                  const passW = s.scored ? (s.pass / s.scored) * 100 : 0;
-                  return (
-                    <Link key={r.id} href={`/runs/${r.id}`} className="barrow" title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
-                      <span className="barname"><strong>{nm.title}</strong> <span className="muted">{nm.note}</span> {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}</span>
-                      <span className="bar" role="img" aria-label={`${s.pass} of ${s.scored} passed`}>
-                        <span className="barpass" style={{ width: `${passW}%` }} />
-                        <span className="barfail" style={{ width: `${100 - passW}%` }} />
-                      </span>
-                      <span className="barval"><strong>{pct(s.pass, s.scored)}</strong> <span className="muted">{s.pass}/{s.scored}</span></span>
-                    </Link>
-                  );
-                }),
-              ])}
+              {runs.map(({ r, summary }) => {
+                const sm = summary[metric];
+                const nm = nameOf(r.agent_id, r.label);
+                const passW = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+                return (
+                  <Link key={r.id} href={`/runs/${r.id}`} className="barrow" title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
+                    <span className="barname"><strong>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</strong> {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}</span>
+                    <span className="bar" role="img" aria-label={`${sm.pass} of ${sm.scored} passed`}>
+                      <span className="barpass" style={{ width: `${passW}%` }} />
+                      <span className="barfail" style={{ width: `${100 - passW}%` }} />
+                    </span>
+                    <span className="barval"><strong>{pct(sm.pass, sm.scored)}</strong> <span className="muted">{sm.pass}/{sm.scored}</span></span>
+                  </Link>
+                );
+              })}
             </div>
             <div className="legend" style={{ marginTop: 10 }}>
               <span className="chips"><span className="sw pass" /> passed</span>
@@ -158,7 +154,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     const nm = nameOf(r.agent_id, r.label);
                     return (
                       <tr key={r.id}>
-                        <td><Link href={`/runs/${r.id}`}><strong>{nm.title}</strong></Link> <span className="muted small">{nm.tools === "broken" ? "broken tools" : nm.note}</span></td>
+                        <td><Link href={`/runs/${r.id}`}><strong>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</strong></Link></td>
                         {METRICS.map((m) => {
                           const sm = summary[m];
                           const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
