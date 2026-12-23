@@ -109,28 +109,31 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
       {tab === "overview" && (
         <>
-          <p className="lede">This page checks the grading, not the agent. Click a card for detail.</p>
+          <p className="lede">This page checks the grading, not the agent: how often is each way of grading right? Click a card for detail.</p>
           <div className="agents">
             <Link href="/calibration?tab=transcript" className="agent big">
               <div className="aname">Grading by reading the conversation</div>
               <div className="anote">the usual shortcut, shown for comparison</div>
-              <div className="apct">{caught} of {realFails}</div>
+              <div><span className="badge fail">Not reliable</span></div>
+              <div className="apct">{Math.round((caught / (realFails || 1)) * 100)}%</div>
               <span className="bar"><span className="barpass" style={{ width: `${(caught / (realFails || 1)) * 100}%` }} /><span className="barfail" style={{ width: `${100 - (caught / (realFails || 1)) * 100}%` }} /></span>
-              <div className="acount">failed calls caught. The other {realFails - caught} sounded fine. So this platform grades on the clinic&apos;s records instead.</div>
+              <div className="acount">It caught only {caught} of the {realFails} calls that really failed. The other {realFails - caught} sounded fine. That is why this platform checks the clinic&apos;s records instead.</div>
             </Link>
             {summary.map(({ m, n, c }) => c ? (
               <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
                 <div className="aname">AI judge: {JUDGE_NAME[m]}</div>
                 <div className="anote">compared with my own grading of {n} calls</div>
-                <div className="apct">{c.agree} of {c.n}</div>
+                <div><span className="badge warn">Looks good, small sample</span></div>
+                <div className="apct">{Math.round((c.agree / (c.n || 1)) * 100)}%</div>
                 <span className="bar"><span className="barpass" style={{ width: `${(c.agree / (c.n || 1)) * 100}%` }} /><span className="barfail" style={{ width: `${100 - (c.agree / (c.n || 1)) * 100}%` }} /></span>
-                <div className="acount">same answer as me. A small sample.</div>
+                <div className="acount">It gave the same answer as me on {c.agree} of {c.n} calls. Only {c.tp + c.fn} of those {c.tp + c.fn === 1 ? "was a failure" : "were failures"}, so it is not yet proven at catching failures.</div>
               </Link>
             ) : (
               <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
                 <div className="aname">AI judge: {JUDGE_NAME[m]}</div>
                 <div className="anote">compared with my own grading</div>
-                <div className="apct" style={{ color: "var(--muted)" }}>not checked</div>
+                <div><span className="badge outline">Unverified</span></div>
+                <div className="apct" style={{ color: "var(--muted)" }}>?</div>
                 <div className="acount">I did not grade any calls by hand for this one, so its scores are unverified.</div>
               </Link>
             ))}
