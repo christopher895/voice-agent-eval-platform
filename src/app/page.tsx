@@ -84,7 +84,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <tbody>
         {items.map((f) => (
           <tr key={f.sc.id}>
-            <td title={f.sc.tests}><strong>{f.sc.title}</strong><div className="small muted">{f.sc.successMeans}</div></td>
+            <td title={f.sc.tests}><Link href={`/scenarios?tab=${f.sc.workflow}&open=${f.sc.id}#${f.sc.id}`}><strong>{f.sc.title}</strong></Link><div className="small muted">{f.sc.successMeans}</div></td>
             <td>{f.topCat ? <span className="badge fail">{f.topCat.replaceAll("_", " ")}</span> : null}</td>
             {f.per.map(({ x, cell, fails }) => {
               const cls = !cell || !cell.scored ? "na" : fails.length === 0 ? "pass" : cell.pass === 0 ? "fail" : "part";

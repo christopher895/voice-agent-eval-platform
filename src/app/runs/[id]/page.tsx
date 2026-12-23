@@ -111,7 +111,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                     ...g.rows.map((r) => (
                       <tr key={r.scenarioId}>
                         <td className="scn" title={r.scenario?.tests}>
-                          <strong>{r.scenario?.title ?? r.scenarioId}</strong> <KindBadge kind={r.scenario?.kind} />
+                          <Link href={`/scenarios?tab=${r.scenario?.workflow ?? "scheduling"}&open=${r.scenarioId}#${r.scenarioId}`}><strong>{r.scenario?.title ?? r.scenarioId}</strong></Link> <KindBadge kind={r.scenario?.kind} />
                         </td>
                         {METRICS.map((m) => <td key={m} className="cellcol"><CellView cell={r.cells[m]} /></td>)}
                       </tr>

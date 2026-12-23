@@ -455,3 +455,5 @@ a.hc:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
 th.center, td.center { text-align: center; }
 .mini { display: grid; grid-template-columns: minmax(60px, 1fr) max-content; gap: 10px; align-items: center; }
 .mini .bar { height: 10px; }
+details.scn-row { scroll-margin-top: 70px; }
+details.scn-row[open] { border-color: var(--line-strong); }
