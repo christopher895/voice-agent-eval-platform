@@ -99,6 +99,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
   return (
     <div className="stack">
+      <div><Link className="btn" href="/label">← Label</Link></div>
       <h1>Is the AI judge right?</h1>
       <Tabs base="/calibration" current={tab} tabs={[
         { id: "overview", label: "Summary" },

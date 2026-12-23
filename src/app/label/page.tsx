@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { allLabels, getTrace, listAllTraces, listRuns, listTraces } from "@/lib/db";
+import { allEvals, allLabels, getTrace, listAllTraces, listRuns, listTraces } from "@/lib/db";
 import type { TraceEvent, World } from "@/lib/types";
-import { safeParse, shuffleKey, type ScenarioSnapshot } from "@/lib/view";
+import { confusionVsLabels, safeParse, shuffleKey, type ScenarioSnapshot } from "@/lib/view";
 import { labelAction } from "../actions";
 import { ScenarioCard, StateDiffView, Tabs, Timeline } from "../components";
 
@@ -53,6 +53,12 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
   const queue = pool.filter((t) => !labeled.has(t.id) && !t.error).sort((a, b) => shuffleKey(a.id) - shuffleKey(b.id));
   const trace = sp.trace ? getTrace(sp.trace) : queue[0];
   const existing = trace ? labeled.get(trace.id) : undefined;
+  // How the current AI judge compares with the hand labels so far. Only the total is shown here, never the
+  // judge's answer on the call being labeled.
+  const evals = allEvals();
+  const myLabels = allLabels().filter((l) => l.metric === METRIC);
+  const judge = [...new Set(evals.filter((e) => e.metric === METRIC).map((e) => e.evaluator))].sort().reverse()[0];
+  const agree = myLabels.length && judge ? confusionVsLabels(myLabels, evals, METRIC, judge) : null;
 
   return (
     <div className="stack">
@@ -61,6 +67,13 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
         <span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} of {total} labeled</span>
       </div>
       <Tabs base="/label" current={METRIC} tabs={Object.keys(LABEL_METRICS).map((m) => ({ id: m, label: LABEL_METRICS[m].short }))} />
+      <div className="panel" style={{ padding: "10px 14px" }}>
+        {agree ? (
+          <span><strong>Is the AI judge right?</strong> It gave the same answer as me on <strong>{agree.agree} of {agree.n}</strong> calls ({Math.round((agree.agree / (agree.n || 1)) * 100)}%). <span className="badge warn">Looks good, small sample</span> <Link href={`/calibration?tab=${METRIC}`}>See where we differ</Link></span>
+        ) : (
+          <span><strong>Is the AI judge right?</strong> <span className="badge outline">Unverified</span> No calls labeled by hand for this check yet.</span>
+        )}
+      </div>
       <details className="rubric">
         <summary><strong>{rubric.question}</strong></summary>
         <div className="small" style={{ marginTop: 6 }}>{rubric.pass} {rubric.fail} {rubric.note}</div>
