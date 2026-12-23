@@ -64,16 +64,9 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
     <div className="stack">
       <div className="spread center">
         <h1>Label calls by hand</h1>
-        <span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} of {total} labeled</span>
+        <div className="row" style={{ gap: 12, alignItems: "center" }}><span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} of {total} labeled</span><Link className="btn primary" href={`/calibration?tab=${METRIC}`}>Results</Link></div>
       </div>
       <Tabs base="/label" current={METRIC} tabs={Object.keys(LABEL_METRICS).map((m) => ({ id: m, label: LABEL_METRICS[m].short }))} />
-      <div className="panel" style={{ padding: "10px 14px" }}>
-        {agree ? (
-          <span>AI judge matches me on <strong>{agree.agree} of {agree.n}</strong> ({Math.round((agree.agree / (agree.n || 1)) * 100)}%) · <Link href={`/calibration?tab=${METRIC}`}>details</Link></span>
-        ) : (
-          <span>AI judge not checked yet: no hand labels.</span>
-        )}
-      </div>
       <details className="rubric">
         <summary><strong>{rubric.question}</strong></summary>
         <div className="small" style={{ marginTop: 6 }}>{rubric.pass} {rubric.fail} {rubric.note}</div>
