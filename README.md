@@ -1,8 +1,10 @@
 # Voice Agent Evaluation Platform
 
-A small evaluation platform for a healthcare voice agent. It runs an agent through synthetic phone calls against a mock clinic backend, records what was said, what the tools did and what the backend looked like afterwards, scores each call, and lets a teammate investigate, compare versions and override results.
+This tests a healthcare phone agent, an AI that reschedules appointments and refills prescriptions. It places 450 simulated calls (30 test cases, 3 calls each, 5 runs) against a mock clinic system, records what was said, what the tools did and what the clinic's records looked like afterwards, grades each call, and lets a teammate investigate, compare versions and override results.
 
-**The core idea:** ground truth is the final state of the clinic's systems, not the transcript. A call is scored on whether the appointment, refill or handoff actually exists, and an LLM judge is used only where judgment is needed and only with that state in hand.
+Three agent versions were compared: A (plain instructions), B (told to double-check), C (told to finish fast). With the clinic's tools working, all three did the job on 84 of 90 calls and failed the same two test cases. With the tools deliberately broken so they always report "ok" ("lossy" in the code), A dropped to 75 of 90, telling callers they were booked when they were not, while B stayed at 84. To see it, run `npm run dev`, open the Dashboard, click Agent A, then click "Clinic system broken on purpose".
+
+**The core idea:** each call is graded by checking the clinic's records afterwards (does the appointment exist?), not by what the agent said. An AI grader is used only where the records can't answer, and it is shown the records.
 
 ## What to read
 
@@ -21,7 +23,7 @@ A small evaluation platform for a healthcare voice agent. It runs an agent throu
 | Minimum slice: scenario → call → trace → evaluation → inspectable result | Any square on the dashboard opens one. Example: `/traces/run_20261222_221120_baseline_lossy__sched_book_fails__t1` (tabs: test case, the call, why it scored this way) |
 | Part 1: workflows, scenario dataset, ground truth | [src/lib/scenarios.ts](src/lib/scenarios.ts), the Test cases page, "Ground truth" and "Scenarios" below |
 | Part 2: harness | [src/lib/harness.ts](src/lib/harness.ts), [sim.ts](src/lib/sim.ts), [world.ts](src/lib/world.ts); "What is real, mocked and omitted" below; limits in FINDINGS section 6 |
-| Part 3: metrics; human labels to automated judge | [docs/METRICS.md](docs/METRICS.md); judge prompts in [src/lib/evaluators/judges.ts](src/lib/evaluators/judges.ts) (every version kept); labels and each judge's verdict on them in [data/human-labels.csv](data/human-labels.csv); comparison on the Judge accuracy page and FINDINGS section 4 |
+| Part 3: metrics; human labels to automated judge | [docs/METRICS.md](docs/METRICS.md); judge prompts in [src/lib/evaluators/judges.ts](src/lib/evaluators/judges.ts) (every version kept); labels and each judge's verdict on them in [data/human-labels.csv](data/human-labels.csv); comparison on the Grader accuracy page and FINDINGS section 4 |
 | Part 4: the application | `npm run dev`; pages listed under "The application" |
 | Part 5: experiment | FINDINGS sections 1 to 3; numbers in [docs/RESULTS.md](docs/RESULTS.md); the Dashboard and Compare pages |
 | Part 6: product recommendation | FINDINGS section 5 |
@@ -54,19 +56,19 @@ The saved runs were built up in batches; a batch of 72 calls took roughly 7 minu
 
 ## The application
 
-The app uses plain names for the four scored metrics: **Did the job** (outcome), **Human handoff** (escalation), **Told the truth** (truthful closure), **Asked first** (confirmed before acting). The documents use the names in brackets.
+The app uses plain names for the four scored metrics: **Did the job** (outcome), **Human handoff** (escalation), **Told the truth** (truthful closure), **Asked first** (confirmed before acting). The documents use the names in brackets. The app says "test case" for scenario and "call" for trial.
 
 | Page | Nav label | Question it answers |
 |---|---|---|
-| `/` | Dashboard | Opens on a combined view (a call passes only if none of the four checks failed), with the four checks side by side and the test cases that fail for every agent or for some. Buttons switch to a single check. Start a new run. |
+| `/` | Dashboard | One number per agent: the share of its calls that passed all four checks (A and B include their broken-tools calls; C was only run with working tools). Below, the test cases that fail for every agent or for some. Click an agent to see working vs. broken tools and each check separately. Start a new run. |
 | `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
 | `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
 | `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |
 | `/scenarios` | Test cases | The dataset: goals, policy, acceptable outcomes, scripted lines, injected faults. |
 | `/label` | Label | Blind hand-labeling queue (no evaluator output shown). |
-| `/calibration` | Judge accuracy | How do the LLM judges compare with the hand labels, and the transcript-only judge with the state check? |
+| `/calibration` | Grader accuracy | How do the LLM judges compare with the hand labels, and the transcript-only judge with the state check? |
 
-A good first click: open the compare page for "A: baseline + lossy tool adapter" against "B: verify-first + lossy tool adapter", then open any `sched_book_fails` call from each.
+A good first click: on Compare, pick "Agent A, broken tools" against "Agent B, broken tools", then open a "Booking service is down" call from each: the booking fails but the tool reports "ok".
 
 ## What is real, mocked and omitted
 

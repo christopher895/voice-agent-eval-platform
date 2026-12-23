@@ -8,7 +8,7 @@ Clock times are from the commit history (Eastern time, window opened at 4:00pm).
 |---|---|
 | 4:00 to 4:15 | Reading the brief, writing the plan ([PRD.md](PRD.md)), choosing the approach: grade the clinic's records, not the transcript. |
 | 4:15 to 4:35 | Mock clinic backend, first 16 test cases with success defined up front, call harness, graders, first version of the app. |
-| 4:35 to 5:25 | Running the experiments, reading failing calls, fixing the simulator leak and the handoff grader, adding the broken-tools experiment and 8 more test cases, first write-up. |
+| 4:35 to 5:25 | Running the experiments, reading failing calls, fixing two bugs in my own tooling (the simulated caller gave away its script; the handoff check scored one case backwards), adding the broken-tools experiment and 8 more test cases, first write-up. |
 | 5:25 to 6:10 | Reviewing calls by hand. This produced the impersonation test cases, the "asked first" judge and its rule, and word counts per turn. Restyling the app. |
 | 6:10 to 7:30 | Going back through every part until I could explain it myself, because the AI had built faster than I was following. Simplifying the app after I found it hard to read. Hand-labeling 21 calls, the second version of the truthfulness judge, 4 ordinary test cases, updating the documents. |
 | After 7:30 | Independent review of the documents against the database, corrections, and the video. |
@@ -16,10 +16,10 @@ Clock times are from the commit history (Eastern time, window opened at 4:00pm).
 ## What I intentionally did not complete
 
 - **Audio.** Calls are text. Nothing here measures speech recognition errors, interruptions, latency or tone.
-- **Hand labels for the second AI judge.** I hand-labeled 21 calls for "told the truth". I labeled none for "asked first", so that judge has not been checked against a human and its numbers should be read with that in mind.
+- **Hand labels for the "asked first" judge.** I hand-labeled 21 calls for "told the truth". I labeled none for "asked first", so that judge has not been checked against a human and its numbers should be read with that in mind.
 - **The full labeling set.** I planned 40 labels and stopped at 21.
 - **More kinds of callers.** No authorised family members, callers claiming to be staff, repeat callers, non-English speakers, angry callers, or requests for medical advice. These are listed in [FINDINGS.md](FINDINGS.md).
-- **Statistics.** Three trials per test case shows whether a failure is consistent, not what a production rate would be.
+- **Statistics.** Each test case was called three times per agent. That shows whether a failure repeats, not how often it would happen with real callers.
 - **Production pieces.** No auth, no job queue, no real monitoring. [PRODUCTION.md](PRODUCTION.md) describes what I would build.
 
 ## How I used AI tools
@@ -34,7 +34,7 @@ Places where the AI's output was wrong or unreliable, and how it was caught:
 - **A smoke run scored crashed calls as passes.** Crashed calls are now stored and not scored.
 - **It did not raise impersonation.** I asked what happens when someone pretends to be the patient. That question produced the most serious finding in the project.
 - **It built more than I could follow.** I stopped, froze the scope, and had it explain each part back to me.
-- **A reading-the-transcript-only AI grader** passed calls that the records show failed. That comparison is on the Judge accuracy page.
+- **An AI grader shown only the transcript** passed calls that the records show failed. That comparison is on the Grader accuracy page.
 
 ## Decisions I made that changed the result
 
