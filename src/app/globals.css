@@ -448,3 +448,8 @@ table.heat .heatname { text-align: left; font-weight: 600; white-space: nowrap; 
 table.heat td.gap { padding-left: 14px; }
 .hc { display: block; width: 26px; height: 26px; }
 a.hc:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
+.bar.tall { height: 34px; }
+.bar.tall > span { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 28px; }
+.lede { max-width: 86ch; color: var(--text-2); margin: 0; }
+.hc.sm { width: 20px; height: 20px; margin: 0 auto; }
+th.center, td.center { text-align: center; }

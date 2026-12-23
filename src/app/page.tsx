@@ -41,6 +41,48 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const groups = (["healthy", "broken"] as const).map((tools) => ({ tools, items: runs.filter((x) => nameOf(x.r.agent_id, x.r.label).tools === tools) })).filter((g) => g.items.length);
   const scenarios = ["scheduling", "refill"].map((w) => ({ w, items: SCENARIOS.filter((s) => s.workflow === w) }));
 
+  // Test cases with at least one failing call on the selected metric, and which agent versions they fail on.
+  const failing = SCENARIOS.map((sc) => {
+    const per = runs.map((x) => {
+      const cell = x.byScenario.get(sc.id)?.cells[metric];
+      const fails = cell ? cell.trials.filter((t) => t.verdict === "fail") : [];
+      return { x, cell, fails };
+    });
+    const failedRuns = per.filter((p) => p.fails.length > 0);
+    const cats = failedRuns.flatMap((p) => p.fails.map((f) => f.category)).filter(Boolean) as string[];
+    const topCat = [...new Set(cats)].sort((c1, c2) => cats.filter((c) => c === c2).length - cats.filter((c) => c === c1).length)[0];
+    return { sc, per, failedRuns, calls: failedRuns.reduce((n, p) => n + p.fails.length, 0), topCat };
+  }).filter((f) => f.failedRuns.length > 0).sort((f1, f2) => f2.failedRuns.length - f1.failedRuns.length || f2.calls - f1.calls);
+  const everywhere = failing.filter((f) => f.failedRuns.length === runs.length);
+  const somewhere = failing.filter((f) => f.failedRuns.length < runs.length);
+  const failTable = (items: typeof failing) => (
+    <div className="table-wrap"><table>
+      <thead>
+        <tr>
+          <th>Test case</th>
+          <th>What went wrong</th>
+          {runs.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{nm.title.replace("Agent ", "")}{nm.tools === "broken" ? " broken" : ""}</th>; })}
+          <th className="num">Failed calls</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((f) => (
+          <tr key={f.sc.id}>
+            <td title={f.sc.tests}><strong>{f.sc.title}</strong><div className="small muted">{f.sc.successMeans}</div></td>
+            <td>{f.topCat ? <span className="badge fail">{f.topCat.replaceAll("_", " ")}</span> : null}</td>
+            {f.per.map(({ x, cell, fails }) => {
+              const cls = !cell || !cell.scored ? "na" : fails.length === 0 ? "pass" : cell.pass === 0 ? "fail" : "part";
+              const open = fails[0] ?? cell?.trials[0];
+              const tip = cell?.scored ? `${cell.pass} of ${cell.scored} calls passed` : "not scored";
+              return <td key={x.r.id} className="center">{open ? <Link href={`/traces/${open.traceId}`} className={`hc sm ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc sm ${cls}`} />}</td>;
+            })}
+            <td className="num">{f.calls}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  );
+
   return (
     <div className="stack">
       <div className="spread center">
@@ -92,6 +134,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <span className="chips"><span className="sw fail" /> failed</span>
               <span>Click a row to open that agent version.</span>
             </div>
+          </div>
+
+          <div className="panel">
+            <h2>Fails on every agent version <span className="tabcount alert">{everywhere.length}</span></h2>
+            {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails this check on every agent version.</p>}
+            <h2 style={{ marginTop: 18 }}>Fails on some agent versions <span className="tabcount">{somewhere.length}</span></h2>
+            {somewhere.length ? failTable(somewhere) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
+            <div className="small muted" style={{ marginTop: 8 }}>Click a square to open a failing call for that agent version.</div>
           </div>
 
           <div className="panel">
