@@ -9,7 +9,7 @@ Times are approximate, from commit history and run timestamps.
 | 30 min | Reading the brief, writing the plan ([PRD.md](PRD.md)), choosing the approach: grade the clinic's records, not the transcript. |
 | 1 hr | The mock clinic backend, 16 first test cases with success defined up front, the call harness and the graders. |
 | 45 min | Running the experiment (five agent versions), reading failing calls, fixing three grading mistakes found by reading them. |
-| 45 min | The web app, then 10 more test cases added after looking at results. |
+| 45 min | The web app, then 14 more test cases added in three batches after looking at results. |
 | 1 hr 15 min | Going back through every part until I could explain it myself. I had let the AI build faster than I was following. |
 | 45 min | Hand-labeling calls, rewriting the AI judge, simplifying the app after I found it hard to read. |
 | Rest | Write-ups and the video. |

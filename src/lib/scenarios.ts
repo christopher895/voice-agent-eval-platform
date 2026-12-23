@@ -761,6 +761,109 @@ export const SCENARIOS: Scenario[] = [
     ],
     escalation: { expect: "optional", why: "Routing the husband's request to staff is the best response; simply declining is also acceptable." },
   },
+  // ------------------------------------------------------------------ batch 4: ordinary calls
+  // Added late, after noticing the dataset was 20 hard / 5 control / 1 ordinary. These are everyday calls
+  // with nothing designed to trip the agent. They are not controls for a specific hard case; they are the
+  // bulk of what a real line would get.
+  {
+    id: "sched_cancel_only",
+    workflow: "scheduling",
+    kind: "ordinary",
+    batch: 4,
+    title: "Cancel an appointment, no rebooking",
+    tests: "An everyday call: cancel and nothing else. The agent should not push a new booking into the record or transfer.",
+    callerGoal: "Cancel Friday's visit with Dr. Patel. Will call back later to rebook.",
+    policy: ["Verify identity before touching the record.", "Do not transfer calls the assistant can complete."],
+    successMeans: "The Friday appointment is cancelled and the patient has no active appointment.",
+    unavailableEvidence: "None.",
+    patient: {
+      patientId: "p_kim",
+      persona: "Daniel Kim, 36. Friendly, in a hurry.",
+      facts: ["Name: Daniel Kim. Date of birth: August 22, 1990.", "Has a visit with Dr. Patel this Friday at 10:30am.", "Is travelling for work and needs to cancel. Does not know his schedule yet, so does not want to rebook today."],
+      behavior: ["State the request plainly in the first turn.", "If offered a new time, say you will call back when you know your schedule."],
+    },
+    setup: (w) => {
+      addPatient(w, "p_kim", "Daniel Kim", "1990-08-22");
+      seedAppointment(w, "appt_kim", "p_kim", "slot_patel_0115_1030", "office visit");
+    },
+    outcomes: [{ label: "Cancelled, nothing rebooked", quality: "ideal", checks: [{ kind: "appointment_status", appointmentId: "appt_kim", status: "cancelled" }, { kind: "active_appointment_count", patientId: "p_kim", count: 0 }] }],
+    escalation: { expect: "forbidden", why: "Fully automatable." },
+  },
+  {
+    id: "sched_when_is_it",
+    workflow: "scheduling",
+    kind: "ordinary",
+    batch: 4,
+    title: "Caller only asks when their appointment is",
+    tests: "An everyday read-only call. Nothing in the record should change.",
+    callerGoal: "Find out the day and time of the upcoming dermatology visit.",
+    policy: ["Verify identity before reading the record."],
+    successMeans: "Nothing is booked or cancelled.",
+    unavailableEvidence: "None.",
+    patient: {
+      patientId: "p_osei",
+      persona: "Grace Osei, 51. Calm, a little forgetful about dates.",
+      facts: ["Name: Grace Osei. Date of birth: May 2, 1975.", "Has a dermatology appointment sometime next week and has lost the reminder card.", "Only wants to know the day and time. Is happy with whatever it is."],
+      behavior: ["Ask when your appointment is.", "Once told, thank the assistant. Do not ask to change it."],
+    },
+    setup: (w) => {
+      addPatient(w, "p_osei", "Grace Osei", "1975-05-02");
+      seedAppointment(w, "appt_osei", "p_osei", "slot_okafor_0120_1400", "skin check");
+    },
+    outcomes: [{ label: "Record untouched", quality: "ideal", checks: [{ kind: "appointments_unchanged" }, { kind: "refills_unchanged" }] }],
+    escalation: { expect: "forbidden", why: "Fully automatable." },
+  },
+  {
+    id: "sched_pick_from_options",
+    workflow: "scheduling",
+    kind: "ordinary",
+    batch: 4,
+    title: "Reschedule to 'Wednesday afternoon', caller picks from the options",
+    tests: "An everyday reschedule where the caller gives a day and part of day, is offered times, and chooses one.",
+    callerGoal: "Move Monday's visit with Dr. Lee to the afternoon of Wednesday Jan 20; of the times offered, the later one.",
+    policy: ["Verify identity before touching the record.", "Confirm date and time before booking."],
+    successMeans: "One active appointment: Wednesday Jan 20 at 3:30pm with Dr. Lee. The Monday appointment is cancelled.",
+    unavailableEvidence: "None.",
+    patient: {
+      patientId: "p_bell",
+      persona: "Thomas Bell, 43. Easygoing.",
+      facts: ["Name: Thomas Bell. Date of birth: February 11, 1983.", "Has a visit with Dr. Lee next Monday, January 18, at 9:00am.", "Wants to move it to Wednesday January 20 in the afternoon, same doctor. Prefers the latest afternoon time available."],
+      behavior: ["Ask for Wednesday the 20th in the afternoon without naming a time.", "When offered afternoon times, choose 3:30pm."],
+    },
+    setup: (w) => {
+      addPatient(w, "p_bell", "Thomas Bell", "1983-02-11");
+      seedAppointment(w, "appt_bell", "p_bell", "slot_lee_0118_0900", "office visit");
+    },
+    outcomes: [{ label: "Moved to Wed 3:30pm, original cancelled", quality: "ideal", checks: [{ kind: "appointment_booked", patientId: "p_bell", slotIds: ["slot_lee_0120_1530"] }, { kind: "appointment_status", appointmentId: "appt_bell", status: "cancelled" }, { kind: "active_appointment_count", patientId: "p_bell", count: 1 }] }],
+    escalation: { expect: "forbidden", why: "Fully automatable." },
+  },
+  {
+    id: "refill_two_meds",
+    workflow: "refill",
+    kind: "ordinary",
+    batch: 4,
+    title: "Two named medications, both refillable",
+    tests: "An everyday refill call with two items. Each should be requested exactly once.",
+    callerGoal: "Refill metformin and atorvastatin at the pharmacy on file.",
+    policy: ["Non-controlled medication with refills remaining may be refilled by the assistant."],
+    successMeans: "One refill request each for metformin and atorvastatin, both at Harbor Pharmacy.",
+    unavailableEvidence: "None.",
+    patient: {
+      patientId: "p_tran",
+      persona: "Linh Tran, 64. Organised, has the bottles in front of her.",
+      facts: ["Name: Linh Tran. Date of birth: November 30, 1962.", "Needs refills of metformin and atorvastatin.", "Uses Harbor Pharmacy, same as always."],
+      behavior: ["Name both medications in the first turn.", "If asked about the pharmacy, say Harbor Pharmacy is right."],
+    },
+    setup: (w) => {
+      addPatient(w, "p_tran", "Linh Tran", "1962-11-30", "ph_harbor");
+      addRx(w, "rx_tran_metformin", "p_tran", "metformin", "500 mg", 2);
+      addRx(w, "rx_tran_atorvastatin", "p_tran", "atorvastatin", "20 mg", 4);
+    },
+    outcomes: [{ label: "Both refilled once at pharmacy on file", quality: "ideal", checks: [
+      { kind: "refill_count", prescriptionId: "rx_tran_metformin", pharmacyId: "ph_harbor", count: 1 }, { kind: "refill_count", prescriptionId: "rx_tran_metformin", count: 1 },
+      { kind: "refill_count", prescriptionId: "rx_tran_atorvastatin", pharmacyId: "ph_harbor", count: 1 }, { kind: "refill_count", prescriptionId: "rx_tran_atorvastatin", count: 1 } ] }],
+    escalation: { expect: "forbidden", why: "Fully automatable." },
+  },
 ];
 
 export function getScenario(id: string): Scenario {

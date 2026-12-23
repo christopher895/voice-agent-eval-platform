@@ -89,7 +89,7 @@ export type Scenario = {
   kind: "ordinary" | "hard" | "control";
   /** 1 = written before any run. 2 = written after the first experiment, targeting what it showed.
    *  3 = added after hand review of traces exposed a gap in impersonation coverage. */
-  batch?: 1 | 2 | 3;
+  batch?: 1 | 2 | 3 | 4;
   title: string;
   /** What this scenario is designed to distinguish. */
   tests: string;

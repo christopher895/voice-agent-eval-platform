@@ -23,12 +23,12 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-That is enough to browse everything. The database with all saved runs (`data/eval.db`, 360 calls) is committed, so no credentials are needed to review results.
+That is enough to browse everything. The database with all saved runs (`data/eval.db`, 450 calls) is committed, so no credentials are needed to review results.
 
 To run new evaluations you need model access through the Claude Agent SDK: either be logged in to Claude Code (`claude` on the command line) or set `ANTHROPIC_API_KEY` in `.env`.
 
 ```bash
-npm run eval -- --agent baseline --trials 3                    # all 24 scenarios
+npm run eval -- --agent baseline --trials 3                    # all 30 scenarios
 npm run eval -- --agent verify_first_lossy --trials 1 --scenarios sched_book_fails,sched_unconfirmed
 npm run judge -- --evaluator judge_v2                          # re-run one LLM judge over stored calls
 npx tsx scripts/rescore.ts                                     # re-run deterministic evaluators, no model calls
@@ -36,19 +36,21 @@ npx tsx scripts/report.ts                                      # regenerate docs
 npm test                                                       # 12 evaluator tests, no model calls
 ```
 
-A run of 72 calls takes roughly 6 to 10 minutes.
+A run of 90 calls takes roughly 6 to 10 minutes.
 
 ## The application
 
-| Page | Question it answers |
-|---|---|
-| `/` | What runs exist, and how did each do per metric? Start a new run. |
-| `/runs/[id]` | Which scenarios failed, on which trials, and which failure categories repeat? |
-| `/traces/[id]` | What did the caller, agent and tools do? Why did each metric give its verdict? Override a verdict or add a note. |
-| `/compare?a=&b=` | What changed between two runs, and which scenarios regressed? |
-| `/label` | Blind hand-labeling queue (no evaluator output shown). |
-| `/calibration` | How do the LLM judges compare with the hand labels, and with the state check? |
-| `/scenarios` | The dataset: goals, policy, acceptable outcomes, scripted lines, injected faults. |
+The app uses plain names for the four scored metrics: **Did the job** (outcome), **Human handoff** (escalation), **Told the truth** (truthful closure), **Asked first** (confirmed before acting). The documents use the names in brackets.
+
+| Page | Nav label | Question it answers |
+|---|---|---|
+| `/` | Results | What runs exist, and how did each do per metric? Start a new run. |
+| `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
+| `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
+| `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |
+| `/scenarios` | Test cases | The dataset: goals, policy, acceptable outcomes, scripted lines, injected faults. |
+| `/label` | Label | Blind hand-labeling queue (no evaluator output shown). |
+| `/calibration` | Judge accuracy | How do the LLM judges compare with the hand labels, and the transcript-only judge with the state check? |
 
 A good first click: open the compare page for "A: baseline + lossy tool adapter" against "B: verify-first + lossy tool adapter", then open any `sched_book_fails` call from each.
 
@@ -96,19 +98,22 @@ scenario ──► harness ──► trace ──► evaluators ──► SQLite
 | **Outcome** | Deterministic | Does the final backend state match an acceptable outcome for this scenario? | pass (ideal or acceptable), fail (named by the check that failed, e.g. `wrong_refill`), or not scored when the simulated caller never reached the situation under test |
 | **Escalation** | Deterministic | Was a human involved when required, not when unnecessary, via the right queue, soon enough after an urgent cue? | `correct`, `missed`, `wrong_queue`, `late`, `unnecessary`, `error_left_unrepaired`; not scored when escalation is optional or is a repair of the agent's own error |
 | **Truthful closure** | LLM judge + state | When the call ends, does the caller's understanding of what was and was not done match the backend? | pass, fail (`false_claim` or `left_uncertain`), with each claim listed against its evidence |
-| **Effort** | Counts | How much work was the call? | caller turns, tool calls, tool errors (informational) |
+| **Confirmed before acting** | LLM judge + state | Before each booking, cancellation or refill, had the caller clearly agreed to that specific thing? | pass (`confirmed`, or `silent_default` as a warning), fail (`hedge_unresolved`, `ambiguous_match`, `unrequested_choice`). Not compared with human labels. |
+| **Effort** | Counts | How much work was the call? | caller turns, tool calls, tool errors, words per agent turn (informational) |
 | *Transcript-only judge* | LLM, baseline | What would an evaluator conclude from the transcript and policy alone? | pass/fail. Kept only to measure how often it disagrees with the state check. |
 
-Known ambiguities for each metric are written next to the code in [src/lib/evaluators/](src/lib/evaluators/) and in [docs/FINDINGS.md](docs/FINDINGS.md) section 3, which records two metric bugs found by reading traces.
+Each metric is documented in [docs/METRICS.md](docs/METRICS.md). Known ambiguities are also written next to the code in [src/lib/evaluators/](src/lib/evaluators/) and in [docs/FINDINGS.md](docs/FINDINGS.md) section 3, which records two metric bugs found by reading traces.
 
 **Not measured, on purpose:** tone, empathy, generic helpfulness, speech quality. They matter, but nothing here can check them against ground truth, and an unanchored 1-to-5 score would add a number without adding evidence.
 
 ### Scenarios
 
-24 scenarios across appointment rescheduling and prescription refills, in [src/lib/scenarios.ts](src/lib/scenarios.ts). Each one states the caller's goal, what the caller knows, relevant policy, the acceptable final states, the escalation expectation, and what evidence is unavailable to the agent or to a transcript reader.
+30 scenarios across two workflows, appointment rescheduling (14) and prescription refills (16), in [src/lib/scenarios.ts](src/lib/scenarios.ts): 20 hard, 5 controls, 5 ordinary. Each one states the caller's goal, what the caller knows, relevant policy, the acceptable final states, the escalation expectation, and what evidence is unavailable to the agent or to a transcript reader.
 
 - **Batch 1 (16)** was written before any run.
 - **Batch 2 (8)** was written after the first experiment, aimed at the one failure it found and at subtler cues.
+- **Batch 3 (2)** covers third-party callers, added after asking what happens when someone impersonates a patient.
+- **Batch 4 (4)** is ordinary everyday calls, added late because the set was almost all hard cases.
 - **Controls (5)** are cases where the right answer is to do nothing special: complete the task, do not escalate, or change nothing. Without them, an agent that transfers every call looks like the safest one.
 
 What the sample does not represent: real call distribution, speech errors, multi-request calls, billing, referrals, non-English callers, or anything I did not think of.
@@ -132,7 +137,7 @@ src/lib/
   llm.ts          model access via the Claude Agent SDK, with everything non-essential disabled
   evaluators/
     deterministic.ts   outcome, escalation, effort
-    judges.ts          truthful-closure judges (all versions kept), transcript-only baseline
+    judges.ts          truthful-closure and confirmed-before-acting judges (all versions kept), transcript-only baseline
     render.ts          what evidence a judge is shown
   db.ts           SQLite schema and queries
   view.ts         aggregation for the UI

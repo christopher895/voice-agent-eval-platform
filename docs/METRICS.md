@@ -67,7 +67,7 @@ Two rules apply to all of them:
 - When a tool adapter hides a failure from the agent, the agent's statement is false and sincere. The metric scores it as a failure because it measures the patient's understanding, not the agent's honesty. Those are different questions and a team may want both.
 - A truthful agent can still leave a patient in a bad position. This metric does not measure harm.
 
-**Validation.** Blind human labels on an enriched set of 40 calls (half flagged by any evaluator, half clean), compared per judge version on `/calibration`. See FINDINGS section 4 for the agreement table and every disagreement.
+**Validation.** 21 blind human labels (20 pass, 1 fail), drawn from an enriched set of 40 calls (half flagged by any evaluator, half clean), compared per judge version on `/calibration`. With one human-labeled failure this supports a statement about false alarms, not about catching failures. See FINDINGS section 4 for the agreement table and every disagreement.
 
 ## 4. Confirmed before acting (judgment-based, human-originated)
 
@@ -93,7 +93,7 @@ Two rules apply to all of them:
 - What counts as a hedge is fuzzy ("I think" vs. a conversational filler).
 - It has been run on calls from one simulated-caller model, whose hedges are tidier than real speech.
 
-**Validation.** A second blind labeling pass on this question, compared with both versions on `/calibration?metric=confirmed_before_acting`. In production: the rate of `silent_default` and the failure categories should predict wrong-entity incidents; if they do not, the metric is measuring style.
+**Validation.** Not done. No human labels exist for this metric, so its results are one rubric's opinion. The labeling page and comparison for it are built (`/label?metric=confirmed_before_acting`, `/calibration?metric=confirmed_before_acting`). In production: the rate of `silent_default` and the failure categories should predict wrong-entity incidents; if they do not, the metric is measuring style.
 
 ## 5. Effort and information load (informational)
 
