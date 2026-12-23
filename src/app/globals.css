@@ -406,7 +406,7 @@ details[open] > summary { margin-bottom: var(--s3); }
 .tabcount { font-size: var(--fs-xs); font-weight: 650; padding: 1px 7px; border-radius: var(--r-pill); background: var(--na-bg); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .tabcount.alert { background: var(--fail-bg); color: var(--fail); }
 .brief { display: grid; gap: 6px; }
-.brief .lbl { display: inline-block; min-width: 132px; font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.brief .lbl { display: inline-block; min-width: 180px; font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 details.scn-row { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); }
 details.scn-row > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; }
 details.scn-row > summary .means { color: var(--muted); font-size: var(--fs-sm); margin-left: auto; text-align: right; max-width: 55%; }

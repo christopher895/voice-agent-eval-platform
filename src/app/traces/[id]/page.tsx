@@ -138,9 +138,7 @@ export default async function TracePage({ params, searchParams }: { params: Prom
   if (!trace) notFound();
   const run = getRun(trace.run_id);
   const siblings = listTraces(trace.run_id);
-  const idx = siblings.findIndex((t) => t.id === trace.id);
-  const prev = idx > 0 ? siblings[idx - 1] : null;
-  const next = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
+  const sameCase = siblings.filter((t) => t.scenario_id === trace.scenario_id).sort((a, b) => a.trial - b.trial);
 
   const scenario = safeParse<ScenarioSnapshot | null>(trace.scenario_json, null);
   const events = safeParse<TraceEvent[]>(trace.events_json, []);
@@ -156,16 +154,16 @@ export default async function TracePage({ params, searchParams }: { params: Prom
   const fails = METRICS.filter((m) => effectiveVerdict(m, evals, overrides).verdict === "fail").length;
   return (
     <div className="stack">
-      <div className="spread">
-        <div style={{ minWidth: 0 }}>
-          <div className="crumbs">
-            <Link href="/">Results</Link><span className="sep">/</span><Link href={`/runs/${trace.run_id}`} title={trace.run_id}>{run?.label ?? trace.run_id}</Link><span className="sep">/</span>
-          </div>
-          <h1>{scenario?.title ?? trace.scenario_id} <span className="muted" style={{ fontWeight: 400 }}>· call {trace.trial}</span></h1>
-        </div>
-        <div className="row">
-          {prev ? <Link className="btn" href={`/traces/${prev.id}`} title={`${prev.scenario_id} call ${prev.trial}`}>← Prev</Link> : null}
-          {next ? <Link className="btn" href={`/traces/${next.id}`} title={`${next.scenario_id} call ${next.trial}`}>Next →</Link> : null}
+      <div>
+        <Link className="btn" href={`/runs/${trace.run_id}`}>← Back to {run?.label ?? "run"}</Link>
+      </div>
+      <div className="spread center">
+        <h1 style={{ margin: 0 }}>{scenario?.title ?? trace.scenario_id}</h1>
+        <div className="filters" aria-label="Calls for this test case">
+          <span className="small muted">Same test case, run {sameCase.length} times:</span>
+          {sameCase.map((t) => (
+            <Link key={t.id} href={`/traces/${t.id}${tab === "call" ? "" : `?tab=${tab}`}`} className="pill" aria-current={t.id === trace.id ? "true" : undefined}>Call {t.trial}</Link>
+          ))}
         </div>
       </div>
 
