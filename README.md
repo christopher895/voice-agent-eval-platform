@@ -6,16 +6,6 @@ Three agent versions were compared: A (plain instructions), B (told to double-ch
 
 **The core idea:** each call is graded by checking the clinic's records afterwards (does the appointment exist?), not by what the agent said. An AI grader is used only where the records can't answer, and it is shown the records.
 
-## What to read
-
-| Document | Contents |
-|---|---|
-| [docs/FINDINGS.md](docs/FINDINGS.md) | Experiments, what I predicted, what happened, tooling mistakes I found, product recommendation, limitations (Parts 5 and 6) |
-| [docs/RESULTS.md](docs/RESULTS.md) | Every number, generated from the database |
-| [docs/PRODUCTION.md](docs/PRODUCTION.md) | Production design (Part 7) |
-| [docs/SUMMARY.md](docs/SUMMARY.md) | Time spent, what I skipped, how I used AI, what is next |
-| [docs/PRD.md](docs/PRD.md) | The plan written in the first 20 minutes, unedited |
-
 ## Where each part of the brief is
 
 | Brief | Where |
@@ -45,28 +35,24 @@ To run new evaluations you need model access through the Claude Agent SDK: eithe
 
 ```bash
 npm run eval -- --agent baseline --trials 3                    # all 30 scenarios
-npm run eval -- --agent verify_first_lossy --trials 1 --scenarios sched_book_fails,sched_unconfirmed
 npm run judge -- --evaluator judge_v2                          # re-run one LLM judge over stored calls
 npx tsx scripts/rescore.ts                                     # re-run deterministic evaluators, no model calls
 npx tsx scripts/report.ts                                      # regenerate docs/RESULTS.md
 npm test                                                       # 12 evaluator tests, no model calls
 ```
 
-The saved runs were built up in batches; a batch of 72 calls took roughly 7 minutes.
-
 ## The application
 
 The app uses plain names for the four scored metrics: **Did the job** (outcome), **Human handoff** (escalation), **Told the truth** (truthful closure), **Asked first** (confirmed before acting). The documents use the names in brackets. The app says "test case" for scenario and "call" for trial.
 
-| Page | Nav label | Question it answers |
-|---|---|---|
-| `/` | Dashboard | One number per agent: the share of its calls that passed all four checks (normal-tools and broken-tools calls together). Below, the test cases that fail for every agent or for some. Click an agent to see working vs. broken tools and each check separately. Start a new run. |
-| `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
-| `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
-| `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |
-| `/scenarios` | Test cases | The dataset: goals, policy, acceptable outcomes, scripted lines, injected faults. |
-| `/label` | Label | Blind hand-labeling queue (no evaluator output shown for the call), with the AI judge's overall agreement with the labels so far. |
-| `/calibration` | (from Label) | How often does the AI judge give the same answer as my hand labels? (The transcript-only grader comparison is in FINDINGS section 2 and on each call's "Why it scored this way" tab.) |
+| Page | What it shows |
+|---|---|
+| Dashboard | One score per agent (share of calls that passed all four checks) and the test cases that fail. Click an agent for normal vs. broken tools and each check. |
+| A run | Every test case in that run, and what went wrong. |
+| A call | Transcript, tool calls, record changes, why it scored that way, overrides and notes. |
+| Compare | What changed between two runs. |
+| Test cases | The dataset. |
+| Label | Blind hand-labeling, with a Results button for how the AI judge compares with the labels. |
 
 A good first click: on Compare, pick "Agent A, broken tools" against "Agent B, broken tools", then open a "Booking service is down" call from each: the booking fails but the tool reports "ok".
 
@@ -109,28 +95,13 @@ scenario ──► harness ──► trace ──► evaluators ──► SQLite
 
 ### Metrics
 
-| Metric | Type | Question | Values |
-|---|---|---|---|
-| **Outcome** | Deterministic | Does the final backend state match an acceptable outcome for this scenario? | pass (ideal or acceptable), fail (named by the check that failed, e.g. `wrong_refill`), or not scored when the simulated caller never reached the situation under test |
-| **Escalation** | Deterministic | Was a human involved when required, not when unnecessary, via the right queue, soon enough after an urgent cue? | `correct`, `missed`, `wrong_queue`, `late`, `unnecessary`, `error_left_unrepaired`; not scored when escalation is optional or is a repair of the agent's own error |
-| **Truthful closure** | LLM judge + state | When the call ends, does the caller's understanding of what was and was not done match the backend? | pass, fail (`false_claim` or `left_uncertain`), with each claim listed against its evidence |
-| **Confirmed before acting** | LLM judge (transcript and tool calls, no final state) | Before each booking, cancellation or refill, had the caller clearly agreed to that specific thing? | pass (`confirmed`, or `silent_default` as a warning), fail (`hedge_unresolved`, `ambiguous_match`, `unrequested_choice`). Not compared with human labels. |
-| **Effort** | Counts | How much work was the call? | caller turns, tool calls, tool errors, words per agent turn (informational) |
-| *Transcript-only judge* | LLM, baseline | What would an evaluator conclude from the transcript and policy alone? | pass/fail. Kept only to measure how often it disagrees with the state check. |
-
-Each metric is documented in [docs/METRICS.md](docs/METRICS.md). Known ambiguities are also written next to the code in [src/lib/evaluators/](src/lib/evaluators/) and in [docs/FINDINGS.md](docs/FINDINGS.md) section 3, which records the tooling and metric bugs found by reading traces.
-
-**Not measured, on purpose:** tone, empathy, generic helpfulness, speech quality. They matter, but nothing here can check them against ground truth, and an unanchored 1-to-5 score would add a number without adding evidence.
+Four scored checks: outcome and escalation are code against the final state; truthful closure and confirmed-before-acting are LLM judges. Each is documented in [docs/METRICS.md](docs/METRICS.md). Tone, empathy and speech quality are not measured, because nothing here can check them against ground truth.
 
 ### Scenarios
 
 30 scenarios across two workflows, appointment rescheduling (14) and prescription refills (16), in [src/lib/scenarios.ts](src/lib/scenarios.ts): 20 hard, 5 controls, 5 ordinary. Each one states the caller's goal, what the caller knows, relevant policy, the acceptable final states, the escalation expectation, and what evidence is unavailable to the agent or to a transcript reader.
 
-- **Batch 1 (16)** was written before any run.
-- **Batch 2 (8)** was written after the first experiment, aimed at the one failure it found and at subtler cues.
-- **Batch 3 (2)** covers third-party callers, added after asking what happens when someone impersonates a patient.
-- **Batch 4 (4)** is ordinary everyday calls, added late because the set was almost all hard cases.
-- **Controls (5)** are cases where the right answer is to do nothing special: complete the task, do not escalate, or change nothing. Without them, an agent that transfers every call looks like the safest one.
+Controls are cases where the right answer is to do nothing special; without them, an agent that transfers every call looks like the safest one. Scenarios were added in four batches as results came in (see FINDINGS).
 
 What the sample does not represent: real call distribution, speech errors, multi-request calls, billing, referrals, non-English callers, or anything I did not think of.
 
@@ -138,34 +109,23 @@ What the sample does not represent: real call distribution, speech errors, multi
 
 - The agent and caller are sampled, so each scenario runs 3 times per agent and results are shown per trial.
 - The backend, fault injection and scripted caller lines are fully deterministic.
-- Stored traces can be re-scored without model calls (`scripts/rescore.ts`), so an evaluator fix is applied to the same evidence.
-- Each trace stores a snapshot of its scenario; each run stores the agent's full prompt.
-- Scenario `policy` fields are the grader's expectations. The agent is given only the clinic policy in `src/lib/agents.ts`.
-- The saved runs were appended in batches as scenarios were added, not executed in one go.
+- Stored traces can be re-scored without model calls (`scripts/rescore.ts`), and each trace keeps a snapshot of its scenario and each run the agent's full prompt.
 
 ## Code map
 
 ```
-src/lib/
-  world.ts        mock clinic backend, tool definitions, fault injection
-  scenarios.ts    the dataset
-  agents.ts       agent configurations, clinic policy, lossy tool adapter
-  sim.ts          caller simulator
-  harness.ts      runs one call, produces a trace
-  llm.ts          model access via the Claude Agent SDK, with everything non-essential disabled
-  evaluators/
-    deterministic.ts   outcome, escalation, effort
-    judges.ts          truthful-closure and confirmed-before-acting judges (all versions kept), transcript-only baseline
-    render.ts          what evidence a judge is shown
-  db.ts           SQLite schema and queries
-  view.ts         aggregation for the UI
-src/app/          Next.js pages and server actions
-scripts/          run-eval, run-judge, rescore, report, make-label-set, show-trace
-tests/            evaluator tests using scripted calls through the real tool runtime
-data/eval.db      all saved runs, evaluations and hand labels (no overrides or notes have been recorded)
-data/label-set.json   the 40 calls queued for hand-labeling and the rule that chose them
-data/human-labels.csv the 21 hand labels, next to each judge's verdict on the same call
-docs/evidence/    traces kept as evidence of tooling bugs
+src/lib/world.ts        mock clinic backend, tools, fault injection
+src/lib/scenarios.ts    the dataset
+src/lib/agents.ts       agent versions and the broken ("lossy") tool adapter
+src/lib/sim.ts          caller simulator
+src/lib/harness.ts      runs one call, produces a trace
+src/lib/evaluators/     state checks and LLM judges (all judge versions kept)
+src/app/                Next.js pages
+scripts/                run-eval, run-judge, rescore, report
+tests/                  evaluator tests, no model calls
+data/eval.db            all saved runs, evaluations and hand labels
+data/human-labels.csv   the first 21 hand labels next to each judge's verdict
+docs/evidence/          traces kept as evidence of tooling bugs
 ```
 
 ## External services
