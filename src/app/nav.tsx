@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS: { href: string; label: string; match: string[] }[] = [
-  { href: "/", label: "Results", match: ["/runs", "/traces"] },
+  { href: "/", label: "Dashboard", match: ["/runs", "/traces"] },
   { href: "/compare", label: "Compare", match: ["/compare"] },
   { href: "/scenarios", label: "Test cases", match: ["/scenarios"] },
   { href: "/label", label: "Label", match: ["/label"] },

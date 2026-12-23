@@ -44,7 +44,7 @@ The app uses plain names for the four scored metrics: **Did the job** (outcome),
 
 | Page | Nav label | Question it answers |
 |---|---|---|
-| `/` | Results | What runs exist, and how did each do per metric? Start a new run. |
+| `/` | Dashboard | Pass rate per agent version as bars, and a grid of every test case against every agent version, for whichever metric is selected. Start a new run. |
 | `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
 | `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
 | `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |

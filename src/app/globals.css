@@ -419,3 +419,32 @@ details.scn-row > .panel { border: 0; box-shadow: none; border-top: 1px solid va
 .key { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: var(--fs-sm); color: var(--text-2); }
 .key dt { font-weight: 650; color: var(--ink); }
 .key dd { margin: 0; }
+
+/* dashboard */
+.tiles { display: flex; gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 14px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--muted); min-width: 96px; }
+.tile strong { font-size: var(--fs-xl); line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+a.tile:hover { text-decoration: none; border-color: var(--line-strong); }
+.bars { display: grid; gap: 2px; }
+.bargroup { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 12px 0 4px; }
+.bargroup:first-child { margin-top: 0; }
+.barrow { display: grid; grid-template-columns: 230px minmax(0, 1fr) 110px; gap: 14px; align-items: center; padding: 6px 8px; color: var(--text); border-radius: var(--r-sm); }
+.barrow:hover { background: var(--sunken); text-decoration: none; }
+.barname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { display: flex; height: 22px; gap: 2px; }
+.barpass { background: var(--pass-solid); min-width: 0; }
+.barfail { background: var(--fail-solid); min-width: 0; }
+.barval { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sw { display: inline-block; width: 14px; height: 14px; border: 1px solid transparent; }
+.sw.pass, .hc.pass { background: var(--pass-solid); }
+.sw.fail, .hc.fail { background: var(--fail-solid); }
+.sw.part, .hc.part { background: #d99a1c; }
+.sw.na, .hc.na { background: var(--na-bg); border: 1px solid #b9c4d3; }
+table.heat { width: auto; border-collapse: separate; border-spacing: 3px; }
+table.heat th, table.heat td { padding: 0; border: 0; background: none; }
+table.heat tr:hover td { background: none; }
+table.heat .heatgroup { text-align: left; font-size: var(--fs-xs); color: var(--muted); padding-bottom: 4px; }
+table.heat .heatname { text-align: left; font-weight: 600; white-space: nowrap; padding-right: 14px; font-size: var(--fs-sm); }
+table.heat td.gap { padding-left: 14px; }
+.hc { display: block; width: 26px; height: 26px; }
+a.hc:hover { outline: 2px solid var(--ink); outline-offset: 1px; }

@@ -1,67 +1,143 @@
 import Link from "next/link";
 import { AGENTS } from "@/lib/agents";
 import { evalsForRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, fmtStamp, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
+import { SCENARIOS } from "@/lib/scenarios";
+import { buildGrid, METRIC_HOW, METRIC_LABEL, pct, summarize, type GridRow } from "@/lib/view";
 import { StatusBadge, Tabs } from "./components";
 import { startRunAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function RunsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+// Short names for the dashboard. The full description of each agent version is on its run page.
+const SHORT: Record<string, { name: string; note: string; tools: "healthy" | "broken" }> = {
+  baseline: { name: "A", note: "plain instructions", tools: "healthy" },
+  verify_first: { name: "B", note: "told to double-check", tools: "healthy" },
+  containment: { name: "C", note: "told to finish fast", tools: "healthy" },
+  baseline_lossy: { name: "A", note: "plain instructions", tools: "broken" },
+  verify_first_lossy: { name: "B", note: "told to double-check", tools: "broken" },
+};
+const ORDER = ["baseline", "verify_first", "containment", "baseline_lossy", "verify_first_lossy"];
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string }> }) {
   const sp = await searchParams;
-  const tab = sp.tab === "new" ? "new" : "runs";
-  const runs = listRuns();
-  const rows = runs.map((r) => {
-    const traces = listTraces(r.id);
-    const grid = buildGrid(traces, evalsForRun(r.id), overridesForRun(r.id));
-    return { r, nTraces: traces.length, summary: summarize(grid) };
-  });
+  const tab = sp.tab === "new" ? "new" : "dash";
+  const metric = (METRICS as readonly string[]).includes(sp.m ?? "") ? (sp.m as string) : "outcome";
+
+  const runs = listRuns()
+    .map((r) => {
+      const traces = listTraces(r.id);
+      const grid = buildGrid(traces, evalsForRun(r.id), overridesForRun(r.id));
+      return { r, n: traces.length, grid, summary: summarize(grid), byScenario: new Map<string, GridRow>(grid.map((g) => [g.scenarioId, g])) };
+    })
+    .sort((a, b) => {
+      const ia = ORDER.indexOf(a.r.agent_id), ib = ORDER.indexOf(b.r.agent_id);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.r.created_at.localeCompare(b.r.created_at);
+    });
+  const totalCalls = runs.reduce((n, x) => n + x.n, 0);
+  const nameOf = (agentId: string, label: string) => {
+    const s = SHORT[agentId];
+    return s ? { title: `Agent ${s.name}`, note: s.note, tools: s.tools } : { title: label, note: "", tools: "healthy" as const };
+  };
+  const groups = (["healthy", "broken"] as const).map((tools) => ({ tools, items: runs.filter((x) => nameOf(x.r.agent_id, x.r.label).tools === tools) })).filter((g) => g.items.length);
+  const scenarios = ["scheduling", "refill"].map((w) => ({ w, items: SCENARIOS.filter((s) => s.workflow === w) }));
 
   return (
     <div className="stack">
-      <h1>Results</h1>
-      <Tabs base="/" current={tab} tabs={[{ id: "runs", label: "Runs", count: runs.length }, { id: "new", label: "Start a run" }]} />
-
-      {tab === "runs" && (
-        <div className="panel tight table-wrap">
-          {rows.length === 0 ? (
-            <div className="empty"><strong>No runs yet</strong><Link href="/?tab=new">Start one</Link></div>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Agent version (same model, different instructions or tool layer)</th>
-                  <th className="num">Calls</th>
-                  {METRICS.map((m) => <th key={m} className="num" title={METRIC_QUESTION[m]}>{METRIC_LABEL[m]}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ r, nTraces, summary }) => (
-                  <tr key={r.id}>
-                    <td className="scn">
-                      <Link href={`/runs/${r.id}`} title={r.id}><strong>{r.label}</strong></Link>{" "}
-                      {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}
-                      <div className="small muted" style={{ maxWidth: "70ch" }}>{AGENTS.find((x) => x.id === r.agent_id)?.description}</div>
-                    </td>
-                    <td className="num">{nTraces}</td>
-                    {METRICS.map((m) => (
-                      <td key={m} className="num" title={`${summary[m].pass} of ${summary[m].scored} calls passed`}>
-                        <span className="stat">{pct(summary[m].pass, summary[m].scored)}</span>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <div className="spread center">
+        <h1 style={{ margin: 0 }}>Dashboard</h1>
+        <div className="tiles">
+          <Link href="/scenarios" className="tile"><strong>{SCENARIOS.length}</strong>test cases</Link>
+          <span className="tile"><strong>{runs.length}</strong>agent versions</span>
+          <span className="tile"><strong>{totalCalls}</strong>calls graded</span>
         </div>
-      )}
+      </div>
+      <Tabs base="/" current={tab} tabs={[{ id: "dash", label: "Results" }, { id: "new", label: "Start a run" }]} />
 
-      {tab === "runs" && rows.length > 0 && (
-        <dl className="key">
-          {METRICS.map((m) => [<dt key={`${m}t`}>{METRIC_LABEL[m]}</dt>, <dd key={`${m}d`}>{METRIC_HOW[m]?.what} <code>{METRIC_HOW[m]?.by}</code></dd>])}
-          <dt>Each cell</dt><dd>Calls passed ÷ calls scored. Calls where the check does not apply are left out. Hover for the counts.</dd>
-        </dl>
+      {tab === "dash" && runs.length === 0 && <div className="panel empty"><strong>No runs yet</strong><Link href="/?tab=new">Start one</Link></div>}
+
+      {tab === "dash" && runs.length > 0 && (
+        <>
+          <div className="filters">
+            <span className="small muted">Show:</span>
+            {METRICS.map((m) => (
+              <Link key={m} href={m === "outcome" ? "/" : `/?m=${m}`} className="pill" aria-current={m === metric ? "true" : undefined} scroll={false}>{METRIC_LABEL[m]}</Link>
+            ))}
+            <span className="small muted">{METRIC_HOW[metric]?.what} <code>{METRIC_HOW[metric]?.by}</code></span>
+          </div>
+
+          <div className="panel">
+            <h2>{METRIC_LABEL[metric]}: calls passed, by agent version</h2>
+            <div className="bars">
+              {groups.map((g) => [
+                <div key={g.tools} className="bargroup">{g.tools === "healthy" ? "Clinic system working normally" : "Clinic system broken on purpose (replies only \"ok\")"}</div>,
+                ...g.items.map(({ r, summary }) => {
+                  const s = summary[metric];
+                  const nm = nameOf(r.agent_id, r.label);
+                  const passW = s.scored ? (s.pass / s.scored) * 100 : 0;
+                  return (
+                    <Link key={r.id} href={`/runs/${r.id}`} className="barrow" title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
+                      <span className="barname"><strong>{nm.title}</strong> <span className="muted">{nm.note}</span> {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}</span>
+                      <span className="bar" role="img" aria-label={`${s.pass} of ${s.scored} passed`}>
+                        <span className="barpass" style={{ width: `${passW}%` }} />
+                        <span className="barfail" style={{ width: `${100 - passW}%` }} />
+                      </span>
+                      <span className="barval"><strong>{pct(s.pass, s.scored)}</strong> <span className="muted">{s.pass}/{s.scored}</span></span>
+                    </Link>
+                  );
+                }),
+              ])}
+            </div>
+            <div className="legend" style={{ marginTop: 10 }}>
+              <span className="chips"><span className="sw pass" /> passed</span>
+              <span className="chips"><span className="sw fail" /> failed</span>
+              <span>Click a row to open that agent version.</span>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h2>{METRIC_LABEL[metric]}: every test case, every agent version</h2>
+            <div className="table-wrap">
+              <table className="heat">
+                <thead>
+                  <tr>
+                    <th></th>
+                    {scenarios.map(({ w, items }) => <th key={w} colSpan={items.length} className="heatgroup">{w === "refill" ? "Refills" : "Scheduling"} ({items.length})</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map(({ r, byScenario }) => {
+                    const nm = nameOf(r.agent_id, r.label);
+                    return (
+                      <tr key={r.id}>
+                        <th className="heatname"><Link href={`/runs/${r.id}`}>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</Link></th>
+                        {scenarios.flatMap(({ w, items }) =>
+                          items.map((s, i) => {
+                            const cell = byScenario.get(s.id)?.cells[metric];
+                            const cls = !cell || !cell.scored ? "na" : cell.pass === cell.scored ? "pass" : cell.pass === 0 ? "fail" : "part";
+                            const first = cell?.trials.find((t) => t.verdict === "fail") ?? cell?.trials[0];
+                            const tip = `${s.title}\n${cell?.scored ? `${cell.pass} of ${cell.scored} calls passed` : "not scored for this check"}`;
+                            return (
+                              <td key={s.id} className={i === 0 && w === "refill" ? "gap" : ""}>
+                                {first ? <Link href={`/traces/${first.traceId}`} className={`hc ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc ${cls}`} title={tip} />}
+                              </td>
+                            );
+                          }),
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="legend" style={{ marginTop: 10 }}>
+              <span className="chips"><span className="sw pass" /> passed 3 of 3</span>
+              <span className="chips"><span className="sw part" /> passed some</span>
+              <span className="chips"><span className="sw fail" /> failed 3 of 3</span>
+              <span className="chips"><span className="sw na" /> not scored</span>
+              <span>One square per test case. Hover for its name, click to open a call.</span>
+            </div>
+          </div>
+        </>
       )}
 
       {tab === "new" && (

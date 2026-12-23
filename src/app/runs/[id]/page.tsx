@@ -40,7 +40,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   return (
     <div className="stack">
       <div>
-        <div className="crumbs"><Link href="/">Results</Link><span className="sep">/</span></div>
+        <div className="crumbs"><Link href="/">Dashboard</Link><span className="sep">/</span></div>
         <h1>{run.label} {run.status !== "complete" ? <StatusBadge status={run.status} /> : null}</h1>
         <div className="small" style={{ maxWidth: "90ch", margin: "2px 0 6px" }}>{AGENTS.find((x) => x.id === run.agent_id)?.description}</div>
         <div className="meta-line">
