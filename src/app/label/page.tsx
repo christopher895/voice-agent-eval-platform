@@ -69,9 +69,9 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
       <Tabs base="/label" current={METRIC} tabs={Object.keys(LABEL_METRICS).map((m) => ({ id: m, label: LABEL_METRICS[m].short }))} />
       <div className="panel" style={{ padding: "10px 14px" }}>
         {agree ? (
-          <span><strong>Is the AI judge right?</strong> It gave the same answer as me on <strong>{agree.agree} of {agree.n}</strong> calls ({Math.round((agree.agree / (agree.n || 1)) * 100)}%). <span className="badge warn">Looks good, small sample</span> <Link href={`/calibration?tab=${METRIC}`}>See where we differ</Link></span>
+          <span>AI judge matches me on <strong>{agree.agree} of {agree.n}</strong> ({Math.round((agree.agree / (agree.n || 1)) * 100)}%) · <Link href={`/calibration?tab=${METRIC}`}>details</Link></span>
         ) : (
-          <span><strong>Is the AI judge right?</strong> <span className="badge outline">Unverified</span> No calls labeled by hand for this check yet.</span>
+          <span>AI judge not checked yet: no hand labels.</span>
         )}
       </div>
       <details className="rubric">
