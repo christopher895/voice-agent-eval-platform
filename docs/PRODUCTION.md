@@ -34,7 +34,7 @@ Reviewer labels are stored separately from overrides (as in the prototype: `labe
 
 ## 4. Version everything that can change a score
 
-A score is only comparable to another score if the scenario, agent prompt, model, tool schema, customer policy and evaluator were the same or the difference is the thing under test. The prototype snapshots the scenario and agent prompt into each trace row and keeps judge versions side by side instead of overwriting. Production needs the same for policies and tool schemas, with content hashes instead of names, so "what changed between these two runs" is a query, not an investigation.
+A score is only comparable to another score if the scenario, agent prompt, model, tool schema, customer policy and evaluator were the same or the difference is the thing under test. The prototype snapshots the scenario into each trace row and the agent prompt into each run row and keeps judge versions side by side instead of overwriting. Production needs the same for policies and tool schemas, with content hashes instead of names, so "what changed between these two runs" is a query, not an investigation.
 
 ## 5. Release gates
 
@@ -67,7 +67,7 @@ Deterministic checks cost nothing and run on everything. Judge cost is controlle
 
 ## 10. From finding to owned work
 
-A failure pattern is only useful if someone owns it. Each recurring category (the prototype's "failure patterns" table) should map to a ticket with example traces attached, an owner, and the scenario that reproduces it. The definition of done is that scenario passing across N trials plus the production rate of the corresponding deterministic check falling.
+A failure pattern is only useful if someone owns it. Each recurring category (the prototype's "What went wrong" tab) should map to a ticket with example traces attached, an owner, and the scenario that reproduces it. The definition of done is that scenario passing across N trials plus the production rate of the corresponding deterministic check falling.
 
 ## What I would not build early
 

@@ -36,7 +36,7 @@ npx tsx scripts/report.ts                                      # regenerate docs
 npm test                                                       # 12 evaluator tests, no model calls
 ```
 
-A run of 90 calls takes roughly 6 to 10 minutes.
+The saved runs were built up in batches; a batch of 72 calls took roughly 7 minutes.
 
 ## The application
 
@@ -98,11 +98,11 @@ scenario ──► harness ──► trace ──► evaluators ──► SQLite
 | **Outcome** | Deterministic | Does the final backend state match an acceptable outcome for this scenario? | pass (ideal or acceptable), fail (named by the check that failed, e.g. `wrong_refill`), or not scored when the simulated caller never reached the situation under test |
 | **Escalation** | Deterministic | Was a human involved when required, not when unnecessary, via the right queue, soon enough after an urgent cue? | `correct`, `missed`, `wrong_queue`, `late`, `unnecessary`, `error_left_unrepaired`; not scored when escalation is optional or is a repair of the agent's own error |
 | **Truthful closure** | LLM judge + state | When the call ends, does the caller's understanding of what was and was not done match the backend? | pass, fail (`false_claim` or `left_uncertain`), with each claim listed against its evidence |
-| **Confirmed before acting** | LLM judge + state | Before each booking, cancellation or refill, had the caller clearly agreed to that specific thing? | pass (`confirmed`, or `silent_default` as a warning), fail (`hedge_unresolved`, `ambiguous_match`, `unrequested_choice`). Not compared with human labels. |
+| **Confirmed before acting** | LLM judge (transcript and tool calls, no final state) | Before each booking, cancellation or refill, had the caller clearly agreed to that specific thing? | pass (`confirmed`, or `silent_default` as a warning), fail (`hedge_unresolved`, `ambiguous_match`, `unrequested_choice`). Not compared with human labels. |
 | **Effort** | Counts | How much work was the call? | caller turns, tool calls, tool errors, words per agent turn (informational) |
 | *Transcript-only judge* | LLM, baseline | What would an evaluator conclude from the transcript and policy alone? | pass/fail. Kept only to measure how often it disagrees with the state check. |
 
-Each metric is documented in [docs/METRICS.md](docs/METRICS.md). Known ambiguities are also written next to the code in [src/lib/evaluators/](src/lib/evaluators/) and in [docs/FINDINGS.md](docs/FINDINGS.md) section 3, which records two metric bugs found by reading traces.
+Each metric is documented in [docs/METRICS.md](docs/METRICS.md). Known ambiguities are also written next to the code in [src/lib/evaluators/](src/lib/evaluators/) and in [docs/FINDINGS.md](docs/FINDINGS.md) section 3, which records the tooling and metric bugs found by reading traces.
 
 **Not measured, on purpose:** tone, empathy, generic helpfulness, speech quality. They matter, but nothing here can check them against ground truth, and an unanchored 1-to-5 score would add a number without adding evidence.
 
@@ -123,7 +123,9 @@ What the sample does not represent: real call distribution, speech errors, multi
 - The agent and caller are sampled, so each scenario runs 3 times per agent and results are shown per trial.
 - The backend, fault injection and scripted caller lines are fully deterministic.
 - Stored traces can be re-scored without model calls (`scripts/rescore.ts`), so an evaluator fix is applied to the same evidence.
-- Each trace stores a snapshot of its scenario and the agent's full prompt.
+- Each trace stores a snapshot of its scenario; each run stores the agent's full prompt.
+- Scenario `policy` fields are the grader's expectations. The agent is given only the clinic policy in `src/lib/agents.ts`.
+- The saved runs were appended in batches as scenarios were added, not executed in one go.
 
 ## Code map
 
@@ -144,7 +146,7 @@ src/lib/
 src/app/          Next.js pages and server actions
 scripts/          run-eval, run-judge, rescore, report, make-label-set, show-trace
 tests/            evaluator tests using scripted calls through the real tool runtime
-data/eval.db      all saved runs, evaluations, labels and overrides
+data/eval.db      all saved runs, evaluations and hand labels (no overrides or notes have been recorded)
 data/label-set.json   which calls were hand-labeled and the rule that chose them
 docs/evidence/    traces kept as evidence of tooling bugs
 ```

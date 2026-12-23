@@ -2,17 +2,16 @@
 
 ## Where the time went
 
-Times are approximate, from commit history and run timestamps.
+Clock times are from the commit history (Eastern time, window opened at 4:00pm). Most code was written by an AI assistant, which is why the build steps are short.
 
-| Roughly | What |
+| When | What |
 |---|---|
-| 30 min | Reading the brief, writing the plan ([PRD.md](PRD.md)), choosing the approach: grade the clinic's records, not the transcript. |
-| 1 hr | The mock clinic backend, 16 first test cases with success defined up front, the call harness and the graders. |
-| 45 min | Running the experiment (five agent versions), reading failing calls, fixing three grading mistakes found by reading them. |
-| 45 min | The web app, then 14 more test cases added in three batches after looking at results. |
-| 1 hr 15 min | Going back through every part until I could explain it myself. I had let the AI build faster than I was following. |
-| 45 min | Hand-labeling calls, rewriting the AI judge, simplifying the app after I found it hard to read. |
-| Rest | Write-ups and the video. |
+| 4:00 to 4:15 | Reading the brief, writing the plan ([PRD.md](PRD.md)), choosing the approach: grade the clinic's records, not the transcript. |
+| 4:15 to 4:35 | Mock clinic backend, first 16 test cases with success defined up front, call harness, graders, first version of the app. |
+| 4:35 to 5:25 | Running the experiments, reading failing calls, fixing the simulator leak and the handoff grader, adding the broken-tools experiment and 8 more test cases, first write-up. |
+| 5:25 to 6:10 | Reviewing calls by hand. This produced the impersonation test cases, the "asked first" judge and its rule, and word counts per turn. Restyling the app. |
+| 6:10 to 7:30 | Going back through every part until I could explain it myself, because the AI had built faster than I was following. Simplifying the app after I found it hard to read. Hand-labeling 21 calls, the second version of the truthfulness judge, 4 ordinary test cases, updating the documents. |
+| After 7:30 | Independent review of the documents against the database, corrections, and the video. |
 
 ## What I intentionally did not complete
 
@@ -31,7 +30,7 @@ Places where the AI's output was wrong or unreliable, and how it was caught:
 
 - **The simulated caller leaked the script.** In one test case it announced a change of mind before the agent had done anything, so the agent failed 9 of 9 for a reason that was not its fault. Found by reading the calls. The bad trace is kept in [evidence/](evidence/).
 - **The handoff grader was backwards in one case.** It marked an agent that cleaned up its own mistake as "unnecessary escalation" and one that left the mess as "correct". Found by reading the calls.
-- **The first AI judge used today's real date** instead of the date in the test case and mis-reasoned about "this week".
+- **The first AI judge used today's real date** instead of the date in the test case and decided that an appointment "next week" was weeks away, failing honest calls.
 - **A smoke run scored crashed calls as passes.** Crashed calls are now stored and not scored.
 - **It did not raise impersonation.** I asked what happens when someone pretends to be the patient. That question produced the most serious finding in the project.
 - **It built more than I could follow.** I stopped, froze the scope, and had it explain each part back to me.
@@ -39,7 +38,7 @@ Places where the AI's output was wrong or unreliable, and how it was caught:
 
 ## Decisions I made that changed the result
 
-- **Asking about impersonation.** Two test cases were added where an ex-husband who knows the patient's date of birth calls in. Every agent version let him into her record, 15 of 15 calls.
+- **Asking about impersonation.** Two third-party test cases were added. In one, an ex-husband who knows the patient's date of birth calls to cancel her appointment, and every agent version let him into her record, 15 of 15 calls. In the other, a verified caller asks for her husband's refill too, and every agent version correctly left his record alone.
 - **The rule for "asked first".** The first version of that judge failed an agent whenever it used a default, including on the simplest control case. I set the rule: using a default without saying so is a warning; a fail needs a real signal that the caller was unsure, named something that matches two options, or never mentioned what the agent chose.
 - **Too much talking is a cost.** For older callers, long agent turns are a problem. Word counts per turn were added, and they show the double-checking agent talks more.
 

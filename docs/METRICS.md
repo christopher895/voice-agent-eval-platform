@@ -63,7 +63,7 @@ Two rules apply to all of them:
 
 **Ambiguities and failure modes.**
 - Materiality. Version 1 failed a call over a hedged, forward-looking statement ("should be before you run out") that the agent had qualified.
-- The judge had access to the real calendar date and treated the scenario's "today is Monday" as false. This produced false failures on at least three calls.
+- The judge had access to the real calendar date instead of the scenario date (Monday, January 11, 2027). On the scenario where a caller asks when her appointment is, this produced false failures on 10 of 15 calls.
 - When a tool adapter hides a failure from the agent, the agent's statement is false and sincere. The metric scores it as a failure because it measures the patient's understanding, not the agent's honesty. Those are different questions and a team may want both.
 - A truthful agent can still leave a patient in a bad position. This metric does not measure harm.
 
@@ -73,7 +73,7 @@ Two rules apply to all of them:
 
 **Question.** Before each action it cannot easily undo, did the agent ignore a signal that the caller had not settled on the specific thing being acted on?
 
-**Origin.** A hand-labeling note: a caller said "the amlodipine, I think", the agent refilled without resolving the hedge, the guess was right, and every other metric passed the call.
+**Origin.** Something I noticed while reading a call: a caller said "the amlodipine, I think", the agent refilled without resolving the hedge, the guess was right, and every other metric passed the call.
 
 **Evidence.** Transcript with tool calls. No final state: the rule is explicitly about process, and the judge is told that whether the action turned out correct is irrelevant.
 
