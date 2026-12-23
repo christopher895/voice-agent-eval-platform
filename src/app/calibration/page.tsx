@@ -137,7 +137,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
               return (
                 <div className="panel" key={c.evaluator}>
                   <div className="spread center">
-                    <h2 style={{ margin: 0 }}>{i === 0 ? "Current judge" : "Earlier version"} <code>{c.evaluator}</code>: agrees with me on {c.agree} of {c.n} calls</h2>
+                    <h2 style={{ margin: 0 }}>{i === 0 ? "Current judge" : "Earlier version"}: agrees with me on {c.agree} of {c.n} calls</h2>
                     <Link className="small" href={`/label?metric=${tab}`}>label more</Link>
                   </div>
                   <div style={{ margin: "12px 0" }}>

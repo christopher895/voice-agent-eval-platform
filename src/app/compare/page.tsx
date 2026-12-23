@@ -58,7 +58,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         {METRICS.map((m) => {
           const ra = sumA[m].scored ? sumA[m].pass / sumA[m].scored : null;
           const rb = sumB[m].scored ? sumB[m].pass / sumB[m].scored : null;
-          const delta = ra !== null && rb !== null ? Math.round((rb - ra) * 100) : null;
+          const delta = ra !== null && rb !== null ? Math.round(rb * 100) - Math.round(ra * 100) : null;
           return (
             <div className="kpi" key={m}>
               <div className="label">{METRIC_LABEL[m]}</div>

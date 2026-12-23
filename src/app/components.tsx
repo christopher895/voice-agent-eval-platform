@@ -222,7 +222,7 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
           <div className="head">
             <span className="kindtag">Tool</span>
             <span className="name">{name}</span>
-            {res?.fault ? <span className="badge solid-warn" title="This response was injected by the scenario"><Icon name="alert" />broken on purpose: {res.fault}</span> : null}
+            {res?.fault ? <span className="badge solid-warn" title="This response was injected by the scenario"><Icon name="alert" />test-case fault: {res.fault}</span> : null}
             {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />agent was shown something else</span> : null}
             {res?.stateChanged ? <span className="badge info" title="The backend state changed as a result of this call">records changed</span> : null}
             {!res ? <span className="badge">no result captured</span> : null}

@@ -2,7 +2,7 @@
 
 This tests a healthcare phone agent, an AI that reschedules appointments and refills prescriptions. It places 450 simulated calls (30 test cases, 3 calls each, 5 runs) against a mock clinic system, records what was said, what the tools did and what the clinic's records looked like afterwards, grades each call, and lets a teammate investigate, compare versions and override results.
 
-Three agent versions were compared: A (plain instructions), B (told to double-check), C (told to finish fast). With the clinic's tools working, all three did the job on 84 of 90 calls and failed the same two test cases. With the tools deliberately broken so they always report "ok" ("lossy" in the code), A dropped to 75 of 90, telling callers they were booked when they were not, while B stayed at 84. To see it, run `npm run dev`, open the Dashboard, click Agent A, then click "Clinic system broken on purpose".
+Three agent versions were compared: A (plain instructions), B (told to double-check), C (told to finish fast). With the clinic's tools working, all three did the job on 84 of 90 calls and failed the same two test cases. With the tools deliberately broken so they always report "ok" ("lossy" in the code), A dropped to 75 of 90, telling callers they were booked when they were not, while B stayed at 84. To see it, run `npm run dev`, open the Dashboard, click Agent A, then click "Broken tools".
 
 **The core idea:** each call is graded by checking the clinic's records afterwards (does the appointment exist?), not by what the agent said. An AI grader is used only where the records can't answer, and it is shown the records.
 

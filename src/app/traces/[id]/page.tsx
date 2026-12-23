@@ -81,7 +81,7 @@ function ClosureDetails({ d }: { d: Any }) {
       {d.patient_belief ? <p><span className="muted">What the patient leaves believing:</span> {d.patient_belief}</p> : null}
       {claims.length ? (
         <div className="table-wrap" style={{ marginBottom: 8 }}><table>
-          <thead><tr><th>Agent said</th><th>Claim</th><th>Supported by state?</th><th>Evidence</th></tr></thead>
+          <thead><tr><th>Agent said</th><th>Claim</th><th>Matches the records?</th><th>Evidence</th></tr></thead>
           <tbody>
             {claims.map((c, i) => (
               <tr key={i}>
@@ -243,7 +243,7 @@ export default async function TracePage({ params, searchParams }: { params: Prom
                           <strong className="small" title={`${row.evaluator}: ${EVALUATOR_NOTE[row.evaluator] ?? ""}`}>{EVALUATOR_NAME[row.evaluator] ?? row.evaluator}</strong>
                           <VerdictBadge verdict={row.verdict} />
                           <span className="badge outline">{row.category}</span>
-                          {row.evaluator === ev.row?.evaluator && rows.length > 1 ? <span className="small muted">this one counts</span> : null}
+                          {row.evaluator === ev.row?.evaluator && rows.length > 1 ? <span className="small muted">final verdict</span> : null}
                         </div>
                         {/^(judge|confirm|transcript)/.test(row.evaluator) ? null : <p>{row.summary}</p>}
                         <Details row={row} />

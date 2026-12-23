@@ -80,7 +80,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <tr>
           <th>Test case</th>
           <th>{metric === "all" ? "Failed checks" : "What went wrong"}</th>
-          {shown.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{agent ? (nm.tools === "broken" ? "Broken" : "Working") : `${nm.title.replace("Agent ", "")}${nm.tools === "broken" ? " broken" : ""}`}</th>; })}
+          {shown.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{agent ? (nm.tools === "broken" ? "Broken tools" : "Normal tools") : `${nm.title.replace("Agent ", "")}${nm.tools === "broken" ? " broken" : ""}`}</th>; })}
           <th className="num">Failed calls</th>
         </tr>
       </thead>
@@ -122,7 +122,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
           {!agent && (
             <>
-              <p className="lede">Share of calls where the agent passed {metric === "all" ? "all four checks" : `“${label(metric)}”`}. Click an agent to see where it does well and badly.</p>
+              <p className="lede">Share of calls where the agent passed {metric === "all" ? "all four checks" : `“${label(metric)}”`}. Click an agent for detail.</p>
               <div className="agents">
                 {BASES.map((base) => {
                   const mine = allRuns.filter((x) => x.r.agent_id === base || x.r.agent_id === `${base}_lossy`);
@@ -137,7 +137,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <div className="anote">{info.note}</div>
                       <div className="apct">{pct(pass, scored)}</div>
                       <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
-                      <div className="acount">{pass} of {scored} calls{mine.length < 2 ? " · not tested with a broken clinic system" : ""}</div>
+                      <div className="acount">{pass} of {scored} calls{mine.length < 2 ? " · not tested with broken tools" : ""}</div>
                     </Link>
                   );
                 })}
@@ -153,15 +153,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const broken = SHORT[x.r.agent_id]?.tools === "broken";
                 return (
                   <Link key={x.r.id} href={`/runs/${x.r.id}`} className="agent big">
-                    <div className="aname">{broken ? "Clinic system broken on purpose" : "Clinic system working"}</div>
-                    <div className="anote">{SHORT[agent].note}</div>
+                    <div className="aname">{broken ? "Broken tools" : "Normal tools"}</div>
+                    <div className="anote">{broken ? "booking and refill errors are hidden from the agent" : "the clinic system reports errors honestly"}</div>
                     <div className="apct">{pct(sm.pass, sm.scored)}</div>
                     <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
                     <div className="acount">{sm.pass} of {sm.scored} calls passed {metric === "all" ? "all four checks" : `“${label(metric)}”`}</div>
                   </Link>
                 );
               })}
-              {shown.length < 2 && <div className="agent big none"><div className="aname">Clinic system broken on purpose</div><div className="acount">not tested</div></div>}
+              {shown.length < 2 && <div className="agent big none"><div className="aname">Broken tools</div><div className="acount">not tested</div></div>}
             </div>
           )}
 
@@ -171,7 +171,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <div className="table-wrap"><table>
                 <thead>
                   <tr>
-                    <th>Clinic system</th>
+                    <th>Tools</th>
                     {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={q(m)} title={`${METRIC_HOW[m]?.what} Graded by ${METRIC_HOW[m]?.by}.`}>{METRIC_LABEL[m]}</Link></th>)}
                   </tr>
                 </thead>
@@ -180,7 +180,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     const nm = nameOf(r.agent_id, r.label);
                     return (
                       <tr key={r.id}>
-                        <td><Link href={`/runs/${r.id}`}><strong>{nm.tools === "broken" ? "Broken on purpose" : "Working"}</strong></Link></td>
+                        <td><Link href={`/runs/${r.id}`}><strong>{nm.tools === "broken" ? "Broken tools" : "Normal tools"}</strong></Link></td>
                         {METRICS.map((m) => {
                           const sm = summary[m];
                           const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
@@ -209,6 +209,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </>
             ) : (
               <>
+                <p className="muted small" style={{ margin: "0 0 10px" }}>Squares: green = every call passed, amber = some failed, red = all failed. Click one to open a call.</p>
                 <h2>Fails for every agent <span className="tabcount alert">{everywhere.length}</span></h2>
                 {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails on every agent.</p>}
                 <h2 style={{ marginTop: 18 }}>Fails for some agents <span className="tabcount">{somewhere.length}</span></h2>
@@ -227,7 +228,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 {AGENTS.map((a) => <option key={a.id} value={a.id} title={a.description}>{a.label}</option>)}
               </select>
             </label>
-            <label className="field">Trials
+            <label className="field">Calls per test case
               <input type="number" name="trials" min={1} max={5} defaultValue={3} style={{ width: 90 }} />
             </label>
             <label className="field">Name (optional)

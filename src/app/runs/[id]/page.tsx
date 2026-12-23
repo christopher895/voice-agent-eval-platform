@@ -44,7 +44,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div>
         <div className="crumbs"><Link href="/">Dashboard</Link><span className="sep">/</span></div>
         <h1>{runName(run.agent_id, run.label)} {run.status !== "complete" ? <StatusBadge status={run.status} /> : null}</h1>
-        <div className="meta-line"><span title={`${run.id} · ${run.agent_model}`}>{traces.length} calls</span><span>{run.label}</span></div>
+        <div className="meta-line"><span title={`${run.id} · ${run.agent_model}`}>{traces.length} calls</span></div>
       </div>
 
       <div className="kpis">

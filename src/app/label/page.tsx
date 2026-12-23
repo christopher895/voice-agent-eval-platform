@@ -58,7 +58,7 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
     <div className="stack">
       <div className="spread center">
         <h1>Label calls by hand</h1>
-        <span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} / {total}</span>
+        <span className="progress"><progress value={done} max={total || 1} aria-label="Labeling progress" />{done} of {total} labeled</span>
       </div>
       <Tabs base="/label" current={METRIC} tabs={Object.keys(LABEL_METRICS).map((m) => ({ id: m, label: LABEL_METRICS[m].short }))} />
       <details className="rubric">
