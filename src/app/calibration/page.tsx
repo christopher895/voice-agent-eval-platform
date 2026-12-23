@@ -92,34 +92,27 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
   return (
     <div className="stack">
-      <h1>Grader accuracy: can the graders be trusted?</h1>
+      <h1>Grader accuracy</h1>
       <Tabs base="/calibration" current={tab} tabs={[
-        { id: "transcript", label: "Reading the transcript vs. checking the records" },
-        { id: "truthful_closure", label: "AI judge vs. my labels: Told the truth" },
-        { id: "confirmed_before_acting", label: "AI judge vs. my labels: Asked first" },
+        { id: "transcript", label: "Transcript vs. records" },
+        { id: "truthful_closure", label: "AI judge: Told the truth" },
+        { id: "confirmed_before_acting", label: "AI judge: Asked first" },
       ]} />
 
       {tab === "transcript" && (
         <>
           <p className="lede">
-            The common way to grade a call is to have an AI read the transcript. I ran that grader on all {ct.n} calls and compared it with what the clinic records show actually happened.
+            An AI that only reads the transcript graded all {ct.n} calls. This compares it with what the clinic records show.
           </p>
           <div className="panel">
-            <h2>Of the {realFails} calls that failed “Did the job”, how many did the transcript reader catch?</h2>
+            <h2>{realFails} calls failed “Did the job”. How many did the transcript reader catch?</h2>
             <Split good={ct.bothFail.length} bad={ct.judgePassStateFail.length} goodLabel="caught" badLabel="missed: sounded fine, records say failed" />
           </div>
-          <div className="panel">
-            <h2>Of the {realPasses} calls that passed “Did the job”, how many did it wrongly flag as failed?</h2>
-            <Split good={ct.bothPass.length} bad={ct.judgeFailStatePass.length} goodLabel="correctly passed" badLabel="wrongly flagged" />
-          </div>
           {ct.judgePassStateFail.length > 0 && (
-            <div className="panel">
-              <h2>The {ct.judgePassStateFail.length} it missed, by test case</h2>
-              <CaseTable ids={ct.judgePassStateFail} />
-            </div>
+            <details className="panel"><summary>The {ct.judgePassStateFail.length} it missed, by test case</summary><div style={{ marginTop: 10 }}><CaseTable ids={ct.judgePassStateFail} /></div></details>
           )}
           {ct.judgeFailStatePass.length > 0 && (
-            <details className="panel"><summary>The {ct.judgeFailStatePass.length} false alarms, by test case</summary><div style={{ marginTop: 10 }}><CaseTable ids={ct.judgeFailStatePass} /></div></details>
+            <details className="panel"><summary>False alarms: of the {realPasses} calls that passed, it wrongly flagged {ct.judgeFailStatePass.length}</summary><div style={{ marginTop: 10 }}><CaseTable ids={ct.judgeFailStatePass} /></div></details>
           )}
         </>
       )}
@@ -127,28 +120,30 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
       {JUDGED.includes(tab) && (
         <>
           <p className="lede">
-            <strong>{JUDGE_NAME[tab]}</strong> is graded by an AI judge: {JUDGE_Q[tab]} To check the judge, I answered the same question by hand on a sample of calls, without seeing its answer, and compared.
+            <strong>{JUDGE_NAME[tab]}</strong> is graded by an AI judge. I answered the same question by hand on a sample of calls, without seeing its answer, and compared.
           </p>
           {labels.length === 0 ? (
             <div className="panel empty"><strong>Not checked yet</strong>No calls have been hand-labeled for this question, so this judge&apos;s scores are unverified. <Link href={`/label?metric=${tab}`}>Label some</Link></div>
           ) : (
             confusions.map((c, i) => {
               const humanFails = c.tp + c.fn;
+              if (i > 0) return (
+                <details className="panel" key={c.evaluator}><summary>Earlier version of the judge: agreed on {c.agree} of {c.n}</summary><div style={{ marginTop: 8 }}><Matrix c={c} /></div></details>
+              );
               return (
                 <div className="panel" key={c.evaluator}>
                   <div className="spread center">
-                    <h2 style={{ margin: 0 }}>{i === 0 ? "Current judge" : "Earlier version"}: agrees with me on {c.agree} of {c.n} calls</h2>
+                    <h2 style={{ margin: 0 }}>The judge agrees with me on {c.agree} of {c.n} calls</h2>
                     <Link className="small" href={`/label?metric=${tab}`}>label more</Link>
                   </div>
                   <div style={{ margin: "12px 0" }}>
                     <Split good={c.agree} bad={c.n - c.agree} goodLabel="same answer" badLabel="different answer" />
                   </div>
                   <p className="small muted">
-                    Of the {humanFails} call{humanFails === 1 ? "" : "s"} I marked as a fail, the judge also failed {c.tp}. Of the {c.tn + c.fp} I passed, it failed {c.fp}.
-                    {humanFails <= 2 ? " That is too few failures to say whether the judge catches them." : ""}
+                    {humanFails <= 2 ? `Only ${humanFails} of my labels ${humanFails === 1 ? "is a fail" : "are fails"}, so this does not show whether the judge catches failures.` : ""}
                   </p>
                   {c.disagreements.length > 0 && (
-                    <div className="table-wrap"><table>
+                    <details><summary className="small">Where we differ ({c.disagreements.length})</summary><div className="table-wrap" style={{ marginTop: 8 }}><table>
                       <thead><tr><th>Where we differ</th><th>Me</th><th>Judge</th><th>Why the judge said so</th></tr></thead>
                       <tbody>
                         {c.disagreements.map((d) => {
@@ -163,9 +158,9 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
                           );
                         })}
                       </tbody>
-                    </table></div>
+                    </table></div></details>
                   )}
-                  <details style={{ marginTop: 10 }}><summary className="small">Confusion matrix</summary><div style={{ marginTop: 8 }}><Matrix c={c} /></div></details>
+                  <details style={{ marginTop: 10 }}><summary className="small">Full breakdown</summary><div style={{ marginTop: 8 }}><Matrix c={c} /></div></details>
                 </div>
               );
             })
