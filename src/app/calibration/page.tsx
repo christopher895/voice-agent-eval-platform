@@ -100,7 +100,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
   return (
     <div className="stack">
       <div><Link className="btn" href={`/label?metric=${tab}`}>← Label</Link></div>
-      <h1 style={{ margin: 0 }}>Labeling results</h1>
+      <h1 style={{ marginBottom: 0 }}>Labeling results</h1>
       <Tabs base="/calibration" current={tab} tabs={[
         { id: "truthful_closure", label: "Told the truth" },
         { id: "confirmed_before_acting", label: "Asked first" },
