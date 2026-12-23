@@ -21,13 +21,30 @@ const ORDER = ["baseline", "verify_first", "containment", "baseline_lossy", "ver
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string }> }) {
   const sp = await searchParams;
   const tab = sp.tab === "new" ? "new" : "dash";
-  const metric = (METRICS as readonly string[]).includes(sp.m ?? "") ? (sp.m as string) : "outcome";
+  // "all" is the default view: a call is clean only if none of the four checks failed on it.
+  const metric = (METRICS as readonly string[]).includes(sp.m ?? "") ? (sp.m as string) : "all";
+  const label = (m: string) => (m === "all" ? "All checks" : METRIC_LABEL[m]);
+  const how = metric === "all" ? { what: "A call counts as passed here only if none of the four checks below failed on it.", by: "combined" } : METRIC_HOW[metric];
 
   const runs = listRuns()
     .map((r) => {
       const traces = listTraces(r.id);
       const grid = buildGrid(traces, evalsForRun(r.id), overridesForRun(r.id));
-      return { r, n: traces.length, grid, summary: summarize(grid), byScenario: new Map<string, GridRow>(grid.map((g) => [g.scenarioId, g])) };
+      // Add a combined cell per test case: one entry per call, failed if any check failed on that call.
+      for (const g of grid) {
+        const ids = new Map<string, { trial: number; failed: string[] }>();
+        for (const m of METRICS) for (const t of g.cells[m]?.trials ?? []) {
+          const e = ids.get(t.traceId) ?? { trial: t.trial, failed: [] };
+          if (t.verdict === "fail") e.failed.push(METRIC_LABEL[m]);
+          ids.set(t.traceId, e);
+        }
+        const trials = [...ids.entries()].sort((a, b) => a[1].trial - b[1].trial).map(([traceId, e]) => ({
+          traceId, trial: e.trial, verdict: (e.failed.length ? "fail" : "pass") as "fail" | "pass", source: "auto" as const,
+          category: e.failed.length ? e.failed.join(" + ") : null, summary: null,
+        }));
+        g.cells.all = { trials, pass: trials.filter((t) => t.verdict === "pass").length, scored: trials.length };
+      }
+      return { r, n: traces.length, grid, summary: summarize(grid, [...METRICS, "all"]), byScenario: new Map<string, GridRow>(grid.map((g) => [g.scenarioId, g])) };
     })
     .sort((a, b) => {
       const ia = ORDER.indexOf(a.r.agent_id), ib = ORDER.indexOf(b.r.agent_id);
@@ -101,14 +118,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <>
           <div className="filters">
             <span className="small muted">Show:</span>
-            {METRICS.map((m) => (
-              <Link key={m} href={m === "outcome" ? "/" : `/?m=${m}`} className="pill" aria-current={m === metric ? "true" : undefined} scroll={false}>{METRIC_LABEL[m]}</Link>
+            {["all", ...METRICS].map((m) => (
+              <Link key={m} href={m === "all" ? "/" : `/?m=${m}`} className="pill" aria-current={m === metric ? "true" : undefined} scroll={false}>{label(m)}</Link>
             ))}
-            <span className="small muted">{METRIC_HOW[metric]?.what} <code>{METRIC_HOW[metric]?.by}</code></span>
+            <span className="small muted">{how?.what} <code>{how?.by}</code></span>
           </div>
 
           <div className="panel">
-            <h2>{METRIC_LABEL[metric]}: calls passed, by agent version</h2>
+            <h2>{metric === "all" ? "Calls with no failed check" : `${label(metric)}: calls passed`}, by agent version</h2>
             <div className="bars">
               {groups.map((g) => [
                 <div key={g.tools} className="bargroup">{g.tools === "healthy" ? "Clinic system working normally" : "Clinic system broken on purpose (replies only \"ok\")"}</div>,
@@ -136,16 +153,53 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           </div>
 
+          {metric === "all" && (
+            <div className="panel">
+              <h2>The four checks, side by side</h2>
+              <div className="table-wrap"><table>
+                <thead>
+                  <tr>
+                    <th>Agent version</th>
+                    {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={`/?m=${m}`}>{METRIC_LABEL[m]}</Link><div className="small muted" style={{ fontWeight: 400 }}>{METRIC_HOW[m]?.by.replace(/,.*/, "")}</div></th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map(({ r, summary }) => {
+                    const nm = nameOf(r.agent_id, r.label);
+                    return (
+                      <tr key={r.id}>
+                        <td><Link href={`/runs/${r.id}`}><strong>{nm.title}</strong></Link> <span className="muted small">{nm.tools === "broken" ? "broken tools" : nm.note}</span></td>
+                        {METRICS.map((m) => {
+                          const sm = summary[m];
+                          const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+                          return (
+                            <td key={m}>
+                              <div className="mini">
+                                <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
+                                <span className="barval"><strong>{pct(sm.pass, sm.scored)}</strong> <span className="muted">{sm.pass}/{sm.scored}</span></span>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table></div>
+              <div className="small muted" style={{ marginTop: 8 }}>Each check is scored separately. Totals differ because a check is skipped on calls where it does not apply.</div>
+            </div>
+          )}
+
           <div className="panel">
             <h2>Fails on every agent version <span className="tabcount alert">{everywhere.length}</span></h2>
-            {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails this check on every agent version.</p>}
+            {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails on every agent version.</p>}
             <h2 style={{ marginTop: 18 }}>Fails on some agent versions <span className="tabcount">{somewhere.length}</span></h2>
             {somewhere.length ? failTable(somewhere) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
             <div className="small muted" style={{ marginTop: 8 }}>Click a square to open a failing call for that agent version.</div>
           </div>
 
           <div className="panel">
-            <h2>{METRIC_LABEL[metric]}: every test case, every agent version</h2>
+            <h2>{label(metric)}: every test case, every agent version</h2>
             <div className="table-wrap">
               <table className="heat">
                 <thead>

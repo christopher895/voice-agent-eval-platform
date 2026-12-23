@@ -453,3 +453,5 @@ a.hc:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
 .lede { max-width: 86ch; color: var(--text-2); margin: 0; }
 .hc.sm { width: 20px; height: 20px; margin: 0 auto; }
 th.center, td.center { text-align: center; }
+.mini { display: grid; grid-template-columns: minmax(60px, 1fr) max-content; gap: 10px; align-items: center; }
+.mini .bar { height: 10px; }
