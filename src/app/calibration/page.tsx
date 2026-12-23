@@ -121,14 +121,14 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
                   <div className="spread center">
                     <h2 style={{ margin: 0 }}>The AI judge gave the same answer as me on {c.agree} of {c.n} calls</h2>
                   </div>
-                  <div style={{ margin: "12px 0" }}>
+                  <div style={{ margin: "18px 0 16px" }}>
                     <Split good={c.agree} bad={c.n - c.agree} goodLabel="same answer" badLabel="different answer" />
                   </div>
-                  <p className="small muted">
+                  <p className="small muted" style={{ margin: "0 0 18px" }}>
                     {humanFails <= 2 ? `Only ${humanFails} of my labels ${humanFails === 1 ? "is a fail" : "are fails"}, so this does not show whether the judge catches failures.` : ""}
                   </p>
                   {c.disagreements.length > 0 && (
-                    <details><summary className="small">Where we differ ({c.disagreements.length})</summary><div className="table-wrap" style={{ marginTop: 8 }}><table>
+                    <details style={{ borderTop: "1px solid var(--line-soft)", padding: "12px 0" }}><summary>Where we differ ({c.disagreements.length})</summary><div className="table-wrap" style={{ marginTop: 8 }}><table>
                       <thead><tr><th>Where we differ</th><th>Me</th><th>Judge</th><th>Why the judge said so</th></tr></thead>
                       <tbody>
                         {c.disagreements.map((d) => {
@@ -145,7 +145,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
                       </tbody>
                     </table></div></details>
                   )}
-                  <details style={{ marginTop: 10 }}><summary className="small">Full breakdown</summary><div style={{ marginTop: 8 }}><Matrix c={c} /></div></details>
+                  <details style={{ borderTop: "1px solid var(--line-soft)", padding: "12px 0 0" }}><summary>Full breakdown</summary><div style={{ marginTop: 8 }}><Matrix c={c} /></div></details>
                 </div>
               );
             })
