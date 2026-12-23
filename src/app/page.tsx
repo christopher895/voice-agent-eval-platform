@@ -15,8 +15,9 @@ const SHORT: Record<string, { name: string; note: string; tools: "healthy" | "br
   containment: { name: "C", note: "told to finish fast", tools: "healthy" },
   baseline_lossy: { name: "A", note: "plain instructions", tools: "broken" },
   verify_first_lossy: { name: "B", note: "told to double-check", tools: "broken" },
+  containment_lossy: { name: "C", note: "told to finish fast", tools: "broken" },
 };
-const ORDER = ["baseline", "verify_first", "containment", "baseline_lossy", "verify_first_lossy"];
+const ORDER = ["baseline", "verify_first", "containment", "baseline_lossy", "verify_first_lossy", "containment_lossy"];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string; agent?: string }> }) {
   const sp = await searchParams;

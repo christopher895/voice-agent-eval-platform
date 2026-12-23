@@ -1,8 +1,8 @@
 # Voice Agent Evaluation Platform
 
-This tests a healthcare phone agent, an AI that reschedules appointments and refills prescriptions. It places 450 simulated calls (30 test cases, 3 calls each, 5 runs) against a mock clinic system, records what was said, what the tools did and what the clinic's records looked like afterwards, grades each call, and lets a teammate investigate, compare versions and override results.
+This tests a healthcare phone agent, an AI that reschedules appointments and refills prescriptions. It places 540 simulated calls (30 test cases, 3 calls each, 6 runs) against a mock clinic system, records what was said, what the tools did and what the clinic's records looked like afterwards, grades each call, and lets a teammate investigate, compare versions and override results.
 
-Three agent versions were compared: A (plain instructions), B (told to double-check), C (told to finish fast). With the clinic's tools working, all three did the job on 84 of 90 calls and failed the same two test cases. With the tools deliberately broken so they always report "ok" ("lossy" in the code), A dropped to 75 of 90, telling callers they were booked when they were not, while B stayed at 84. To see it, run `npm run dev`, open the Dashboard, click Agent A, then click "Broken tools".
+Three agent versions were compared: A (plain instructions), B (told to double-check), C (told to finish fast). With the clinic's tools working, all three did the job on 84 of 90 calls and failed the same two test cases. With the tools deliberately broken so they always report "ok" ("lossy" in the code), A and C both dropped to 75 of 90, telling callers they were booked when they were not, while B stayed at 84. To see it, run `npm run dev`, open the Dashboard, click Agent A, then click "Broken tools".
 
 **The core idea:** each call is graded by checking the clinic's records afterwards (does the appointment exist?), not by what the agent said. An AI grader is used only where the records can't answer, and it is shown the records.
 
@@ -39,7 +39,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-That is enough to browse everything. The database with all saved runs (`data/eval.db`, 450 calls) is committed, so no credentials are needed to review results.
+That is enough to browse everything. The database with all saved runs (`data/eval.db`, 540 calls) is committed, so no credentials are needed to review results.
 
 To run new evaluations you need model access through the Claude Agent SDK: either be logged in to Claude Code (`claude` on the command line) or set `ANTHROPIC_API_KEY` in `.env`.
 
@@ -60,7 +60,7 @@ The app uses plain names for the four scored metrics: **Did the job** (outcome),
 
 | Page | Nav label | Question it answers |
 |---|---|---|
-| `/` | Dashboard | One number per agent: the share of its calls that passed all four checks (A and B include their broken-tools calls; C was only run with working tools). Below, the test cases that fail for every agent or for some. Click an agent to see working vs. broken tools and each check separately. Start a new run. |
+| `/` | Dashboard | One number per agent: the share of its calls that passed all four checks (normal-tools and broken-tools calls together). Below, the test cases that fail for every agent or for some. Click an agent to see working vs. broken tools and each check separately. Start a new run. |
 | `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
 | `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
 | `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |
@@ -74,7 +74,7 @@ A good first click: on Compare, pick "Agent A, broken tools" against "Agent B, b
 
 | Piece | Status |
 |---|---|
-| Agent under test | Real LLM (Claude Haiku) with native tool calling. Five configurations: three prompts, and two of them again behind a faulty tool adapter. |
+| Agent under test | Real LLM (Claude Haiku) with native tool calling. Six configurations: three prompts, each run with normal tools and again behind a faulty tool adapter. |
 | Caller | Hybrid simulator. An LLM (Claude Sonnet) plays a persona; the lines that matter for scoring are scripted verbatim at fixed points. |
 | Clinic backend | Mocked in memory: patients, slots, appointments, prescriptions, pharmacies, staff queues. All data is synthetic. |
 | Tool failures | Injected deterministically per scenario: clean error, "queued, not confirmed", timeout whose write landed, booking a different slot. |

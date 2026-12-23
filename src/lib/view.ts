@@ -390,7 +390,7 @@ export function groupByWorkflow<T extends { scenarioId: string; scenario: Scenar
 // One short name per agent version, used on every page so a run is never called two different things.
 const RUN_SHORT: Record<string, string> = {
   baseline: "Agent A", verify_first: "Agent B", containment: "Agent C",
-  baseline_lossy: "Agent A, broken tools", verify_first_lossy: "Agent B, broken tools",
+  baseline_lossy: "Agent A, broken tools", verify_first_lossy: "Agent B, broken tools", containment_lossy: "Agent C, broken tools",
 };
 export function runName(agentId: string | undefined, fallback: string): string {
   return (agentId && RUN_SHORT[agentId]) || fallback;

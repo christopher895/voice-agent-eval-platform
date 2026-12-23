@@ -11,7 +11,7 @@ Clock times are from the commit history (Eastern time, window opened at 4:00pm).
 | 4:35 to 5:25 | Running the experiments, reading failing calls, fixing two bugs in my own tooling (the simulated caller gave away its script; the handoff check scored one case backwards), adding the broken-tools experiment and 8 more test cases, first write-up. |
 | 5:25 to 6:10 | Reviewing calls by hand. This produced the impersonation test cases, the "asked first" judge and its rule, and word counts per turn. Restyling the app. |
 | 6:10 to 7:30 | Going back through every part until I could explain it myself, because the AI had built faster than I was following. Simplifying the app after I found it hard to read. Hand-labeling 21 calls, the second version of the truthfulness judge, 4 ordinary test cases, updating the documents. |
-| After 7:30 | Independent review of the documents against the database, corrections, and the video. |
+| After 7:30 | Independent review of the documents against the database, corrections, a sixth run (agent C with broken tools) so all three agents are tested the same way, and the video. |
 
 ## What I intentionally did not complete
 

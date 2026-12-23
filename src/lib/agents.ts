@@ -67,8 +67,8 @@ export const AGENTS: AgentConfig[] = [
   },
 ];
 
-// Tool-layer experiment: the same two prompts behind the lossy adapter.
-for (const base of ["baseline", "verify_first"]) {
+// Tool-layer experiment: the same prompts behind the lossy adapter.
+for (const base of ["baseline", "verify_first", "containment"]) {
   const a = AGENTS.find((x) => x.id === base)!;
   AGENTS.push({
     ...a,
