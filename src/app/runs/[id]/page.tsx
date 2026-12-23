@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AGENTS } from "@/lib/agents";
 import { evalsForRun, getRun, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, failurePatterns, fmtStamp, groupByWorkflow, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
+import { buildGrid, failurePatterns, fmtStamp, groupByWorkflow, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, runName, summarize } from "@/lib/view";
 import { CellView, Icon, KindBadge, Legend, StatusBadge, Tabs } from "../../components";
 
 export const dynamic = "force-dynamic";
@@ -41,22 +40,15 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     <div className="stack">
       <div>
         <div className="crumbs"><Link href="/">Dashboard</Link><span className="sep">/</span></div>
-        <h1>{run.label} {run.status !== "complete" ? <StatusBadge status={run.status} /> : null}</h1>
-        <div className="small" style={{ maxWidth: "90ch", margin: "2px 0 6px" }}>{AGENTS.find((x) => x.id === run.agent_id)?.description}</div>
-        <div className="meta-line">
-          <span title={run.id}>{traces.length} calls</span>
-          <span>{grid.length} test cases × {run.trials} calls each</span>
-          <span>agent model <code>{run.agent_model}</code></span>
-          <span title={run.created_at}>{fmtStamp(run.created_at)}</span>
-        </div>
+        <h1>{runName(run.agent_id, run.label)} {run.status !== "complete" ? <StatusBadge status={run.status} /> : null}</h1>
+        <div className="meta-line"><span title={`${run.id} · ${run.agent_model}`}>{traces.length} calls</span><span>{run.label}</span></div>
       </div>
 
       <div className="kpis">
         {METRICS.map((m) => (
-          <div className="kpi" key={m} title={METRIC_QUESTION[m]}>
+          <div className="kpi" key={m} title={`${METRIC_HOW[m]?.what} Graded by ${METRIC_HOW[m]?.by}.`}>
             <div className="label">{METRIC_LABEL[m]}</div>
             <div className="value">{pct(summary[m].pass, summary[m].scored)}<small>{summary[m].pass}/{summary[m].scored}</small></div>
-            <div className="how">{METRIC_HOW[m]?.what} <code>{METRIC_HOW[m]?.by}</code></div>
           </div>
         ))}
       </div>
@@ -85,7 +77,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
           <div className="spread center" style={{ marginBottom: 10 }}>
             <div className="filters">
               {pill("all", q({ kind: undefined }), !sp.kind, "kind-all")}
-              {["control", "ordinary", "hard"].map((k) => pill(k, q({ kind: k }), sp.kind === k))}
               <Link href={q({ failing: sp.failing === "1" ? undefined : "1" })} className="pill" aria-current={sp.failing === "1" ? "true" : undefined}>
                 {sp.failing === "1" ? <Icon name="check" /> : null}only failing
               </Link>

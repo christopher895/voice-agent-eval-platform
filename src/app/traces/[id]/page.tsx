@@ -5,7 +5,7 @@ import {
   type EvalRow,
 } from "@/lib/db";
 import type { TraceEvent, World } from "@/lib/types";
-import { describeCheck, fmtStamp, METRIC_LABEL, METRIC_QUESTION, safeParse, type ScenarioSnapshot } from "@/lib/view";
+import { describeCheck, fmtStamp, METRIC_LABEL, METRIC_QUESTION, runName, safeParse, type ScenarioSnapshot } from "@/lib/view";
 import { noteAction, overrideAction } from "../../actions";
 import { Icon, Json, ScenarioCard, StateDiffView, Tabs, Timeline, VerdictBadge } from "../../components";
 
@@ -155,12 +155,12 @@ export default async function TracePage({ params, searchParams }: { params: Prom
   return (
     <div className="stack">
       <div>
-        <Link className="btn" href={`/runs/${trace.run_id}`}>← Back to {run?.label ?? "run"}</Link>
+        <Link className="btn" href={`/runs/${trace.run_id}`}>← {runName(run?.agent_id, run?.label ?? "Back")}</Link>
       </div>
       <div className="spread center">
         <h1 style={{ margin: 0 }}>{scenario?.title ?? trace.scenario_id}</h1>
         <div className="filters" aria-label="Calls for this test case">
-          <span className="small muted">Same test case, run {sameCase.length} times:</span>
+          <span className="small muted">Runs:</span>
           {sameCase.map((t) => (
             <Link key={t.id} href={`/traces/${t.id}${tab === "call" ? "" : `?tab=${tab}`}`} className="pill" aria-current={t.id === trace.id ? "true" : undefined}>Call {t.trial}</Link>
           ))}
@@ -200,7 +200,7 @@ export default async function TracePage({ params, searchParams }: { params: Prom
           <ScenarioCard s={scenario} compact />
           <div className="trace-layout">
             <div className="panel">
-              <h2>What was said and done</h2>
+              <h2>Transcript</h2>
               <Timeline events={events} />
             </div>
             <div className="stack sticky">

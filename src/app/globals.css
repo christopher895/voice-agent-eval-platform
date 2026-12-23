@@ -457,3 +457,4 @@ th.center, td.center { text-align: center; }
 .mini .bar { height: 10px; }
 details.scn-row { scroll-margin-top: 70px; }
 details.scn-row[open] { border-color: var(--line-strong); }
+.timeline .turn { visibility: hidden; width: 0; }

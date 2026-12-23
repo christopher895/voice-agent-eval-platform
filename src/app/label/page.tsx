@@ -74,7 +74,7 @@ export default async function LabelPage({ searchParams }: { searchParams: Promis
             <div className="stack">
               <ScenarioCard s={safeParse<ScenarioSnapshot | null>(trace.scenario_json, null)} compact />
               <div className="panel">
-                <h2>What was said and done</h2>
+                <h2>Transcript</h2>
                 <Timeline events={safeParse<TraceEvent[]>(trace.events_json, [])} />
               </div>
             </div>

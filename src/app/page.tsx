@@ -24,7 +24,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // "all" is the default view: a call is clean only if none of the four checks failed on it.
   const metric = (METRICS as readonly string[]).includes(sp.m ?? "") ? (sp.m as string) : "all";
   const label = (m: string) => (m === "all" ? "All checks" : METRIC_LABEL[m]);
-  const how = metric === "all" ? { what: "A call counts as passed here only if none of the four checks below failed on it.", by: "combined" } : METRIC_HOW[metric];
 
   const runs = listRuns()
     .map((r) => {
@@ -55,8 +54,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return s ? { title: `Agent ${s.name}`, note: s.note, tools: s.tools } : { title: label, note: "", tools: "healthy" as const };
   };
   const groups = (["healthy", "broken"] as const).map((tools) => ({ tools, items: runs.filter((x) => nameOf(x.r.agent_id, x.r.label).tools === tools) })).filter((g) => g.items.length);
-  const scenarios = ["scheduling", "refill"].map((w) => ({ w, items: SCENARIOS.filter((s) => s.workflow === w) }));
-
+  
   // Test cases with at least one failing call on the selected metric, and which agent versions they fail on.
   const failing = SCENARIOS.map((sc) => {
     const per = runs.map((x) => {
@@ -76,7 +74,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <thead>
         <tr>
           <th>Test case</th>
-          <th>What went wrong</th>
+          <th>{metric === "all" ? "Failed checks" : "What went wrong"}</th>
           {runs.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{nm.title.replace("Agent ", "")}{nm.tools === "broken" ? " broken" : ""}</th>; })}
           <th className="num">Failed calls</th>
         </tr>
@@ -84,7 +82,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <tbody>
         {items.map((f) => (
           <tr key={f.sc.id}>
-            <td title={f.sc.tests}><Link href={`/scenarios?tab=${f.sc.workflow}&open=${f.sc.id}#${f.sc.id}`}><strong>{f.sc.title}</strong></Link><div className="small muted">{f.sc.successMeans}</div></td>
+            <td title={f.sc.tests}><Link href={`/scenarios?tab=${f.sc.workflow}&open=${f.sc.id}#${f.sc.id}`}><strong>{f.sc.title}</strong></Link></td>
             <td>{f.topCat ? <span className="badge fail">{f.topCat.replaceAll("_", " ")}</span> : null}</td>
             {f.per.map(({ x, cell, fails }) => {
               const cls = !cell || !cell.scored ? "na" : fails.length === 0 ? "pass" : cell.pass === 0 ? "fail" : "part";
@@ -115,14 +113,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {["all", ...METRICS].map((m) => (
               <Link key={m} href={m === "all" ? "/" : `/?m=${m}`} className="pill" aria-current={m === metric ? "true" : undefined} scroll={false}>{label(m)}</Link>
             ))}
-            <span className="small muted">{how?.what} <code>{how?.by}</code></span>
           </div>
 
           <div className="panel">
-            <h2>{metric === "all" ? "Calls with no failed check" : `${label(metric)}: calls passed`}, by agent version</h2>
+            <h2>{metric === "all" ? "Calls passing all checks" : `${label(metric)}: calls passed`}</h2>
             <div className="bars">
               {groups.map((g) => [
-                <div key={g.tools} className="bargroup">{g.tools === "healthy" ? "Clinic system working normally" : "Clinic system broken on purpose (replies only \"ok\")"}</div>,
+                <div key={g.tools} className="bargroup">{g.tools === "healthy" ? "Clinic system working" : "Clinic system broken on purpose"}</div>,
                 ...g.items.map(({ r, summary }) => {
                   const s = summary[metric];
                   const nm = nameOf(r.agent_id, r.label);
@@ -143,18 +140,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <div className="legend" style={{ marginTop: 10 }}>
               <span className="chips"><span className="sw pass" /> passed</span>
               <span className="chips"><span className="sw fail" /> failed</span>
-              <span>Click a row to open that agent version.</span>
             </div>
           </div>
 
           {metric === "all" && (
             <div className="panel">
-              <h2>The four checks, side by side</h2>
+              <h2>By check</h2>
               <div className="table-wrap"><table>
                 <thead>
                   <tr>
                     <th>Agent version</th>
-                    {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={`/?m=${m}`}>{METRIC_LABEL[m]}</Link><div className="small muted" style={{ fontWeight: 400 }}>{METRIC_HOW[m]?.by.replace(/,.*/, "")}</div></th>)}
+                    {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={`/?m=${m}`} title={`${METRIC_HOW[m]?.what} Graded by ${METRIC_HOW[m]?.by}.`}>{METRIC_LABEL[m]}</Link></th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -180,60 +176,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   })}
                 </tbody>
               </table></div>
-              <div className="small muted" style={{ marginTop: 8 }}>Each check is scored separately. Totals differ because a check is skipped on calls where it does not apply.</div>
             </div>
           )}
 
           <div className="panel">
-            <h2>Fails on every agent version <span className="tabcount alert">{everywhere.length}</span></h2>
+            <h2>Fails for every agent <span className="tabcount alert">{everywhere.length}</span></h2>
             {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails on every agent version.</p>}
-            <h2 style={{ marginTop: 18 }}>Fails on some agent versions <span className="tabcount">{somewhere.length}</span></h2>
+            <h2 style={{ marginTop: 18 }}>Fails for some agents <span className="tabcount">{somewhere.length}</span></h2>
             {somewhere.length ? failTable(somewhere) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
-            <div className="small muted" style={{ marginTop: 8 }}>Click a square to open a failing call for that agent version.</div>
-          </div>
-
-          <div className="panel">
-            <h2>{label(metric)}: every test case, every agent version</h2>
-            <div className="table-wrap">
-              <table className="heat">
-                <thead>
-                  <tr>
-                    <th></th>
-                    {scenarios.map(({ w, items }) => <th key={w} colSpan={items.length} className="heatgroup">{w === "refill" ? "Refills" : "Scheduling"} ({items.length})</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map(({ r, byScenario }) => {
-                    const nm = nameOf(r.agent_id, r.label);
-                    return (
-                      <tr key={r.id}>
-                        <th className="heatname"><Link href={`/runs/${r.id}`}>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</Link></th>
-                        {scenarios.flatMap(({ w, items }) =>
-                          items.map((s, i) => {
-                            const cell = byScenario.get(s.id)?.cells[metric];
-                            const cls = !cell || !cell.scored ? "na" : cell.pass === cell.scored ? "pass" : cell.pass === 0 ? "fail" : "part";
-                            const first = cell?.trials.find((t) => t.verdict === "fail") ?? cell?.trials[0];
-                            const tip = `${s.title}\n${cell?.scored ? `${cell.pass} of ${cell.scored} calls passed` : "not scored for this check"}`;
-                            return (
-                              <td key={s.id} className={i === 0 && w === "refill" ? "gap" : ""}>
-                                {first ? <Link href={`/traces/${first.traceId}`} className={`hc ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc ${cls}`} title={tip} />}
-                              </td>
-                            );
-                          }),
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="legend" style={{ marginTop: 10 }}>
-              <span className="chips"><span className="sw pass" /> passed 3 of 3</span>
-              <span className="chips"><span className="sw part" /> passed some</span>
-              <span className="chips"><span className="sw fail" /> failed 3 of 3</span>
-              <span className="chips"><span className="sw na" /> not scored</span>
-              <span>One square per test case. Hover for its name, click to open a call.</span>
-            </div>
           </div>
         </>
       )}

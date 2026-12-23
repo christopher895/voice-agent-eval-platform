@@ -386,3 +386,12 @@ export function groupByWorkflow<T extends { scenarioId: string; scenario: Scenar
     .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
     .map(([workflow, rs]) => ({ workflow, rows: [...rs].sort((a, b) => idx(a) - idx(b) || a.scenarioId.localeCompare(b.scenarioId)) }));
 }
+
+// One short name per agent version, used on every page so a run is never called two different things.
+const RUN_SHORT: Record<string, string> = {
+  baseline: "Agent A", verify_first: "Agent B", containment: "Agent C",
+  baseline_lossy: "Agent A, broken tools", verify_first_lossy: "Agent B, broken tools",
+};
+export function runName(agentId: string | undefined, fallback: string): string {
+  return (agentId && RUN_SHORT[agentId]) || fallback;
+}

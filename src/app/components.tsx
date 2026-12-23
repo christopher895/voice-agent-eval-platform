@@ -87,7 +87,6 @@ export function Legend() {
       <span className="chips"><span className="chip pass"><Icon name="check" /></span> pass</span>
       <span className="chips"><span className="chip fail"><Icon name="x" /></span> fail</span>
       <span className="chips"><span className="chip na"><Icon name="dash" /></span> n/a</span>
-      <span>One mark per call. Click to open it.</span>
     </div>
   );
 }
@@ -101,7 +100,6 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
       <div className="panel brief">
         <div><span className="lbl">Caller wants</span>{s.callerGoal}</div>
         <div><span className="lbl">Success</span>{s.successMeans}</div>
-        {s.faults?.length ? <div><span className="lbl">Broken on purpose</span>{s.faults.map((f) => `${f.tool} (${f.kind})`).join(", ")}</div> : null}
       </div>
     );
   }
@@ -225,8 +223,7 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
             <span className="kindtag">Tool</span>
             <span className="name">{name}</span>
             {res?.fault ? <span className="badge solid-warn" title="This response was injected by the scenario"><Icon name="alert" />broken on purpose: {res.fault}</span> : null}
-            {err ? <span className="badge fail"><Icon name="x" />error result</span> : null}
-            {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />agent was shown something different</span> : null}
+            {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />agent saw different</span> : null}
             {res?.stateChanged ? <span className="badge info" title="The backend state changed as a result of this call">records changed</span> : null}
             {!res ? <span className="badge">no result captured</span> : null}
           </div>
@@ -300,7 +297,7 @@ export function StateDiffView({ initial, final }: { initial: World | null; final
     ) : null;
   return (
     <div className="panel diff">
-      <h2>What changed in the records</h2>
+      <h2>Record changes</h2>
       {d.empty ? (
         <p className="nochange">Nothing changed.</p>
       ) : (

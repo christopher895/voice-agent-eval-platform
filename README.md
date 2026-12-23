@@ -58,7 +58,7 @@ The app uses plain names for the four scored metrics: **Did the job** (outcome),
 
 | Page | Nav label | Question it answers |
 |---|---|---|
-| `/` | Dashboard | Opens on a combined view (a call passes only if none of the four checks failed), with the four checks side by side, the test cases that fail on every agent version or on some, and a grid of every test case against every agent version. Buttons switch to a single check. Start a new run. |
+| `/` | Dashboard | Opens on a combined view (a call passes only if none of the four checks failed), with the four checks side by side and the test cases that fail for every agent or for some. Buttons switch to a single check. Start a new run. |
 | `/runs/[id]` | | Which test cases failed, on which trials, and what went wrong? Tabs: test cases, what went wrong, agent instructions. |
 | `/traces/[id]` | | What was said and done, and what changed in the records? Tabs: the call, why it scored this way (with overrides), test case, notes. |
 | `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |

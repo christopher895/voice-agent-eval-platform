@@ -105,12 +105,12 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
             The common way to grade a call is to have an AI read the transcript. I ran that grader on all {ct.n} calls and compared it with what the clinic records show actually happened.
           </p>
           <div className="panel">
-            <h2>{realFails} calls actually failed. Did the transcript reader notice?</h2>
+            <h2>Of the {realFails} calls that really failed, how many did the transcript reader catch?</h2>
             <Split good={ct.bothFail.length} bad={ct.judgePassStateFail.length} goodLabel="caught" badLabel="missed: sounded fine, records say failed" />
           </div>
           <div className="panel">
-            <h2>{realPasses} calls actually passed. Did it leave them alone?</h2>
-            <Split good={ct.bothPass.length} bad={ct.judgeFailStatePass.length} goodLabel="correctly passed" badLabel="false alarms" />
+            <h2>Of the {realPasses} calls that were really fine, how many did it wrongly flag as failed?</h2>
+            <Split good={ct.bothPass.length} bad={ct.judgeFailStatePass.length} goodLabel="correctly passed" badLabel="wrongly flagged" />
           </div>
           {ct.judgePassStateFail.length > 0 && (
             <div className="panel">
