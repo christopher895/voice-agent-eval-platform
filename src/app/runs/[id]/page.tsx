@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AGENTS } from "@/lib/agents";
 import { evalsForRun, getRun, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, failurePatterns, fmtStamp, groupByWorkflow, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
+import { buildGrid, failurePatterns, fmtStamp, groupByWorkflow, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
 import { CellView, Icon, KindBadge, Legend, StatusBadge, Tabs } from "../../components";
 
 export const dynamic = "force-dynamic";
@@ -41,9 +42,11 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div>
         <div className="crumbs"><Link href="/">Results</Link><span className="sep">/</span></div>
         <h1>{run.label} {run.status !== "complete" ? <StatusBadge status={run.status} /> : null}</h1>
+        <div className="small" style={{ maxWidth: "90ch", margin: "2px 0 6px" }}>{AGENTS.find((x) => x.id === run.agent_id)?.description}</div>
         <div className="meta-line">
           <span title={run.id}>{traces.length} calls</span>
-          <span>{grid.length} test cases × {run.trials}</span>
+          <span>{grid.length} test cases × {run.trials} calls each</span>
+          <span>agent model <code>{run.agent_model}</code></span>
           <span title={run.created_at}>{fmtStamp(run.created_at)}</span>
         </div>
       </div>
@@ -53,6 +56,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
           <div className="kpi" key={m} title={METRIC_QUESTION[m]}>
             <div className="label">{METRIC_LABEL[m]}</div>
             <div className="value">{pct(summary[m].pass, summary[m].scored)}<small>{summary[m].pass}/{summary[m].scored}</small></div>
+            <div className="how">{METRIC_HOW[m]?.what} <code>{METRIC_HOW[m]?.by}</code></div>
           </div>
         ))}
       </div>

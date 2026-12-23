@@ -330,6 +330,14 @@ export const METRIC_LABEL: Record<string, string> = {
   confirmed_before_acting: "Asked first",
   effort: "Effort",
 };
+// One line per metric for the UI: what is checked, and by what. Kept next to the labels so they cannot drift.
+export const METRIC_HOW: Record<string, { what: string; by: string }> = {
+  outcome: { what: "Final clinic records match the end state the test case defined in advance.", by: "code (state check)" },
+  escalation: { what: "A human was brought in when required (right queue, soon enough) and not when unnecessary.", by: "code (state check)" },
+  truthful_closure: { what: "What the agent told the caller matches the final records.", by: "LLM judge, checked against 21 hand labels" },
+  confirmed_before_acting: { what: "The caller had agreed to the specific item before each booking, cancellation or refill.", by: "LLM judge, not checked against hand labels" },
+  effort: { what: "Turns, tool calls and words per agent turn.", by: "counts" },
+};
 export const METRIC_QUESTION: Record<string, string> = {
   outcome: "Does the final backend state match an acceptable outcome?",
   escalation: "Was a human brought in when required, and not when forbidden?",

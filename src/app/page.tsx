@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AGENTS } from "@/lib/agents";
 import { evalsForRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, fmtStamp, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
+import { buildGrid, fmtStamp, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, summarize } from "@/lib/view";
 import { StatusBadge, Tabs } from "./components";
 import { startRunAction } from "./actions";
 
@@ -30,7 +30,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
             <table>
               <thead>
                 <tr>
-                  <th>Agent version</th>
+                  <th>Agent version (same model, different instructions or tool layer)</th>
                   <th className="num">Calls</th>
                   {METRICS.map((m) => <th key={m} className="num" title={METRIC_QUESTION[m]}>{METRIC_LABEL[m]}</th>)}
                 </tr>
@@ -41,7 +41,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
                     <td className="scn">
                       <Link href={`/runs/${r.id}`} title={r.id}><strong>{r.label}</strong></Link>{" "}
                       {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}
-                      <div className="small muted" title={r.created_at}>{fmtStamp(r.created_at)}</div>
+                      <div className="small muted" style={{ maxWidth: "70ch" }}>{AGENTS.find((x) => x.id === r.agent_id)?.description}</div>
                     </td>
                     <td className="num">{nTraces}</td>
                     {METRICS.map((m) => (
@@ -55,6 +55,13 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
             </table>
           )}
         </div>
+      )}
+
+      {tab === "runs" && rows.length > 0 && (
+        <dl className="key">
+          {METRICS.map((m) => [<dt key={`${m}t`}>{METRIC_LABEL[m]}</dt>, <dd key={`${m}d`}>{METRIC_HOW[m]?.what} <code>{METRIC_HOW[m]?.by}</code></dd>])}
+          <dt>Each cell</dt><dd>Calls passed ÷ calls scored. Calls where the check does not apply are left out. Hover for the counts.</dd>
+        </dl>
       )}
 
       {tab === "new" && (
