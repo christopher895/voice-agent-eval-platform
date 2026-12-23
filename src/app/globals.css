@@ -459,12 +459,14 @@ details.scn-row { scroll-margin-top: 70px; }
 details.scn-row[open] { border-color: var(--line-strong); }
 .timeline .turn { visibility: hidden; width: 0; }
 
-.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.agent { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; color: var(--text); }
-.agent:hover { text-decoration: none; border-color: var(--ink); }
-.agent.broken { border-style: dashed; border-color: var(--line-strong); }
-.agent .aname { font-weight: 700; font-size: var(--fs-lg, 16px); color: var(--ink); }
-.agent .anote { font-size: var(--fs-sm); color: var(--muted); min-height: 2.6em; }
-.agent .apct { font-size: 40px; line-height: 1.1; font-weight: 750; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
-.agent .bar { height: 8px; }
-.agent .acount { font-size: var(--fs-sm); color: var(--muted); margin-top: 8px; }
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.agent { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px 6px; }
+.agent .aname { font-weight: 700; font-size: 18px; color: var(--ink); }
+.agent .anote { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 6px; }
+.cond { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: end; padding: 10px 0; border-top: 1px solid var(--line-soft); color: var(--text); }
+a.cond:hover { text-decoration: none; background: var(--sunken); }
+.cond .clabel { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); align-self: start; }
+.cond .cpct { grid-row: span 2; font-size: 34px; line-height: 1; font-weight: 750; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cond .ccount { font-size: var(--fs-sm); color: var(--muted); }
+.cond .bar { grid-column: 1 / -1; height: 8px; margin-top: 6px; }
+.cond.none { grid-template-columns: 1fr; }

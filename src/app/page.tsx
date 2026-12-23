@@ -115,18 +115,31 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
 
           <div className="agents">
-            {runs.map(({ r, summary }) => {
-              const sm = summary[metric];
-              const nm = nameOf(r.agent_id, r.label);
-              const passW = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+            {["baseline", "verify_first", "containment"].map((base) => {
+              const working = runs.find((x) => x.r.agent_id === base);
+              const broken = runs.find((x) => x.r.agent_id === `${base}_lossy`);
+              if (!working && !broken) return null;
+              const info = SHORT[base];
+              const row = (x: typeof working, cond: string) => {
+                if (!x) return null;
+                const sm = x.summary[metric];
+                const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+                return (
+                  <Link href={`/runs/${x.r.id}`} className="cond" title={`${sm.pass} of ${sm.scored} calls passed`}>
+                    <span className="clabel">{cond}</span>
+                    <span className="cpct">{pct(sm.pass, sm.scored)}</span>
+                    <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
+                    <span className="ccount">{sm.pass} of {sm.scored} calls</span>
+                  </Link>
+                );
+              };
               return (
-                <Link key={r.id} href={`/runs/${r.id}`} className={`agent ${nm.tools === "broken" ? "broken" : ""}`} title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
-                  <div className="aname">{nm.title}</div>
-                  <div className="anote">{nm.tools === "broken" ? `${nm.note}, broken tools` : nm.note}</div>
-                  <div className="apct">{pct(sm.pass, sm.scored)}</div>
-                  <span className="bar"><span className="barpass" style={{ width: `${passW}%` }} /><span className="barfail" style={{ width: `${100 - passW}%` }} /></span>
-                  <div className="acount">{sm.pass} of {sm.scored} calls passed</div>
-                </Link>
+                <div key={base} className="agent">
+                  <div className="aname">Agent {info.name}</div>
+                  <div className="anote">{info.note}</div>
+                  {row(working, "Clinic system working")}
+                  {broken ? row(broken, "Clinic system broken on purpose") : <div className="cond none"><span className="clabel">Clinic system broken on purpose</span><span className="ccount">not tested</span></div>}
+                </div>
               );
             })}
           </div>
