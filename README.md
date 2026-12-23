@@ -14,6 +14,20 @@ A small evaluation platform for a healthcare voice agent. It runs an agent throu
 | [docs/SUMMARY.md](docs/SUMMARY.md) | Time spent, what I skipped, how I used AI, what is next |
 | [docs/PRD.md](docs/PRD.md) | The plan written in the first 20 minutes, unedited |
 
+## Where each part of the brief is
+
+| Brief | Where |
+|---|---|
+| Minimum slice: scenario → call → trace → evaluation → inspectable result | Any square on the dashboard opens one. Example: `/traces/run_20261222_221120_baseline_lossy__sched_book_fails__t1` (tabs: test case, the call, why it scored this way) |
+| Part 1: workflows, scenario dataset, ground truth | [src/lib/scenarios.ts](src/lib/scenarios.ts), the Test cases page, "Ground truth" and "Scenarios" below |
+| Part 2: harness | [src/lib/harness.ts](src/lib/harness.ts), [sim.ts](src/lib/sim.ts), [world.ts](src/lib/world.ts); "What is real, mocked and omitted" below; limits in FINDINGS section 6 |
+| Part 3: metrics; human labels to automated judge | [docs/METRICS.md](docs/METRICS.md); judge prompts in [src/lib/evaluators/judges.ts](src/lib/evaluators/judges.ts) (every version kept); labels and each judge's verdict on them in [data/human-labels.csv](data/human-labels.csv); comparison on the Judge accuracy page and FINDINGS section 4 |
+| Part 4: the application | `npm run dev`; pages listed under "The application" |
+| Part 5: experiment | FINDINGS sections 1 to 3; numbers in [docs/RESULTS.md](docs/RESULTS.md); the Dashboard and Compare pages |
+| Part 6: product recommendation | FINDINGS section 5 |
+| Part 7: production design | [docs/PRODUCTION.md](docs/PRODUCTION.md) |
+| Summary: time, what was skipped, AI use, what is next | [docs/SUMMARY.md](docs/SUMMARY.md) |
+
 ## Run it
 
 Requires Node 20 or later.
@@ -147,7 +161,8 @@ src/app/          Next.js pages and server actions
 scripts/          run-eval, run-judge, rescore, report, make-label-set, show-trace
 tests/            evaluator tests using scripted calls through the real tool runtime
 data/eval.db      all saved runs, evaluations and hand labels (no overrides or notes have been recorded)
-data/label-set.json   which calls were hand-labeled and the rule that chose them
+data/label-set.json   the 40 calls queued for hand-labeling and the rule that chose them
+data/human-labels.csv the 21 hand labels, next to each judge's verdict on the same call
 docs/evidence/    traces kept as evidence of tooling bugs
 ```
 
