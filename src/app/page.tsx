@@ -99,7 +99,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="stack">
       <div className="spread center">
-        <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : "Dashboard"}</h1>
+        <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : "How each agent did"}</h1>
         {tab === "new" ? <Link className="btn" href="/">← Back to dashboard</Link> : <Link className="btn primary" href="/?tab=new">Start a run</Link>}
       </div>
 
@@ -107,41 +107,33 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {tab === "dash" && runs.length > 0 && (
         <>
-          <div className="filters">
-            <span className="small muted">Show:</span>
-            {["all", ...METRICS].map((m) => (
-              <Link key={m} href={m === "all" ? "/" : `/?m=${m}`} className="pill" aria-current={m === metric ? "true" : undefined} scroll={false}>{label(m)}</Link>
-            ))}
-          </div>
+          {metric !== "all" && (
+            <div className="filters">
+              <span>Showing one check: <strong>{label(metric)}</strong></span>
+              <Link href="/" className="pill">← All checks</Link>
+            </div>
+          )}
 
-          <div className="panel">
-            <h2>{metric === "all" ? "Calls passing all checks" : `${label(metric)}: calls passed`}</h2>
-            <div className="bars">
-              {runs.map(({ r, summary }) => {
-                const sm = summary[metric];
-                const nm = nameOf(r.agent_id, r.label);
-                const passW = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
-                return (
-                  <Link key={r.id} href={`/runs/${r.id}`} className="barrow" title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
-                    <span className="barname"><strong>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</strong> {r.status !== "complete" ? <StatusBadge status={r.status} /> : null}</span>
-                    <span className="bar" role="img" aria-label={`${sm.pass} of ${sm.scored} passed`}>
-                      <span className="barpass" style={{ width: `${passW}%` }} />
-                      <span className="barfail" style={{ width: `${100 - passW}%` }} />
-                    </span>
-                    <span className="barval"><strong>{pct(sm.pass, sm.scored)}</strong> <span className="muted">{sm.pass}/{sm.scored}</span></span>
-                  </Link>
-                );
-              })}
-            </div>
-            <div className="legend" style={{ marginTop: 10 }}>
-              <span className="chips"><span className="sw pass" /> passed</span>
-              <span className="chips"><span className="sw fail" /> failed</span>
-            </div>
+          <div className="agents">
+            {runs.map(({ r, summary }) => {
+              const sm = summary[metric];
+              const nm = nameOf(r.agent_id, r.label);
+              const passW = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+              return (
+                <Link key={r.id} href={`/runs/${r.id}`} className={`agent ${nm.tools === "broken" ? "broken" : ""}`} title={AGENTS.find((a) => a.id === r.agent_id)?.description}>
+                  <div className="aname">{nm.title}</div>
+                  <div className="anote">{nm.tools === "broken" ? `${nm.note}, broken tools` : nm.note}</div>
+                  <div className="apct">{pct(sm.pass, sm.scored)}</div>
+                  <span className="bar"><span className="barpass" style={{ width: `${passW}%` }} /><span className="barfail" style={{ width: `${100 - passW}%` }} /></span>
+                  <div className="acount">{sm.pass} of {sm.scored} calls passed</div>
+                </Link>
+              );
+            })}
           </div>
 
           {metric === "all" && (
             <div className="panel">
-              <h2>By check</h2>
+              <h2>Broken down by check</h2>
               <div className="table-wrap"><table>
                 <thead>
                   <tr>
