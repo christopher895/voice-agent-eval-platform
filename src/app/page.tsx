@@ -3,7 +3,7 @@ import { AGENTS } from "@/lib/agents";
 import { evalsForRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
 import { SCENARIOS } from "@/lib/scenarios";
 import { buildGrid, METRIC_HOW, METRIC_LABEL, pct, summarize, type GridRow } from "@/lib/view";
-import { StatusBadge, Tabs } from "./components";
+import { StatusBadge } from "./components";
 import { startRunAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       const ia = ORDER.indexOf(a.r.agent_id), ib = ORDER.indexOf(b.r.agent_id);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.r.created_at.localeCompare(b.r.created_at);
     });
-  const totalCalls = runs.reduce((n, x) => n + x.n, 0);
   const nameOf = (agentId: string, label: string) => {
     const s = SHORT[agentId];
     return s ? { title: `Agent ${s.name}`, note: s.note, tools: s.tools } : { title: label, note: "", tools: "healthy" as const };
@@ -103,14 +102,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="stack">
       <div className="spread center">
-        <h1 style={{ margin: 0 }}>Dashboard</h1>
-        <div className="tiles">
-          <Link href="/scenarios" className="tile"><strong>{SCENARIOS.length}</strong>test cases</Link>
-          <span className="tile"><strong>{runs.length}</strong>agent versions</span>
-          <span className="tile"><strong>{totalCalls}</strong>calls graded</span>
-        </div>
+        <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : "Dashboard"}</h1>
+        {tab === "new" ? <Link className="btn" href="/">← Back to dashboard</Link> : <Link className="btn primary" href="/?tab=new">Start a run</Link>}
       </div>
-      <Tabs base="/" current={tab} tabs={[{ id: "dash", label: "Results" }, { id: "new", label: "Start a run" }]} />
 
       {tab === "dash" && runs.length === 0 && <div className="panel empty"><strong>No runs yet</strong><Link href="/?tab=new">Start one</Link></div>}
 

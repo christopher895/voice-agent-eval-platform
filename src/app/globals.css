@@ -238,7 +238,7 @@ button, .btn {
 button:hover, .btn:hover { background: var(--sunken); border-color: var(--faint); text-decoration: none; }
 button:active, .btn:active { transform: translateY(1px); }
 button:focus-visible, .btn:focus-visible { border-radius: var(--r-pill); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 button.pass { background: var(--pass-solid); border-color: var(--pass-solid); color: #fff; }
 button.pass:hover { background: #03603f; border-color: #03603f; }
