@@ -44,8 +44,8 @@ function Matrix({ c }: { c: Confusion }) {
 
 export default async function CalibrationPage({ searchParams }: { searchParams: Promise<{ metric?: string; tab?: string }> }) {
   const sp = await searchParams;
-  const raw = sp.tab ?? sp.metric ?? "overview";
-  const tab = JUDGED.includes(raw) ? raw : "overview";
+  const raw = sp.tab ?? sp.metric ?? "truthful_closure";
+  const tab = JUDGED.includes(raw) ? raw : "truthful_closure";
 
   const evals = allEvals();
   const traces = new Map(listAllTraces().map((t) => [t.id, t]));
@@ -99,47 +99,17 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
   return (
     <div className="stack">
-      <div><Link className="btn" href="/label">← Label</Link></div>
-      <h1>Is the AI judge right?</h1>
+      <div><Link className="btn" href={`/label?metric=${tab}`}>← Label</Link></div>
+      <h1 style={{ margin: 0 }}>Labeling results</h1>
       <Tabs base="/calibration" current={tab} tabs={[
-        { id: "overview", label: "Summary" },
         { id: "truthful_closure", label: "Told the truth" },
         { id: "confirmed_before_acting", label: "Asked first" },
       ]} />
 
-      {tab === "overview" && (
-        <>
-          <p className="lede">Two of the four checks are graded by an AI judge. To check the judge, I graded a sample of calls by hand without seeing its answer. Click a card for detail.</p>
-          <div className="agents">
-            {summary.map(({ m, n, c }) => c ? (
-              <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
-                <div className="aname">{JUDGE_NAME[m]}</div>
-                <div className="anote">compared with my own grading of {n} calls</div>
-                <div><span className="badge warn">Looks good, small sample</span></div>
-                <div className="apct">{Math.round((c.agree / (c.n || 1)) * 100)}%</div>
-                <span className="bar"><span className="barpass" style={{ width: `${(c.agree / (c.n || 1)) * 100}%` }} /><span className="barfail" style={{ width: `${100 - (c.agree / (c.n || 1)) * 100}%` }} /></span>
-                <div className="acount">It gave the same answer as me on {c.agree} of {c.n} calls. Only {c.tp + c.fn} of those {c.tp + c.fn === 1 ? "was a failure" : "were failures"}, so it is not yet proven at catching failures.</div>
-              </Link>
-            ) : (
-              <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
-                <div className="aname">{JUDGE_NAME[m]}</div>
-                <div className="anote">compared with my own grading</div>
-                <div><span className="badge outline">Unverified</span></div>
-                <div className="apct" style={{ color: "var(--muted)" }}>?</div>
-                <div className="acount">I did not grade any calls by hand for this one, so its scores are unverified.</div>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-
       {JUDGED.includes(tab) && (
         <>
-          <p className="lede">
-            <strong>{JUDGE_NAME[tab]}</strong> is graded by an AI judge. I answered the same question by hand on a sample of calls, without seeing its answer, and compared.
-          </p>
           {labels.length === 0 ? (
-            <div className="panel empty"><strong>Not checked yet</strong>No calls have been hand-labeled for this question, so this judge&apos;s scores are unverified. <Link href={`/label?metric=${tab}`}>Label some</Link></div>
+            <div className="panel empty"><strong>Not checked yet</strong>No calls labeled by hand for this check.</div>
           ) : (
             confusions.map((c, i) => {
               const humanFails = c.tp + c.fn;
@@ -149,8 +119,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
               return (
                 <div className="panel" key={c.evaluator}>
                   <div className="spread center">
-                    <h2 style={{ margin: 0 }}>The judge agrees with me on {c.agree} of {c.n} calls</h2>
-                    <Link className="small" href={`/label?metric=${tab}`}>label more</Link>
+                    <h2 style={{ margin: 0 }}>The AI judge gave the same answer as me on {c.agree} of {c.n} calls</h2>
                   </div>
                   <div style={{ margin: "12px 0" }}>
                     <Split good={c.agree} bad={c.n - c.agree} goodLabel="same answer" badLabel="different answer" />
