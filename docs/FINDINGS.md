@@ -76,6 +76,8 @@ B lost none beyond the two shared failures. B was shown the same "ok". Its rule 
 
 ## 2. Does a transcript-only evaluator work?
 
+*Update at submission: with the sixth run included (540 calls), 54 calls failed the state check; the transcript-only judge caught 16 and missed 38, and wrongly flagged 17 of the 486 that passed. The table below covers the first five runs.*
+
 Alongside the state check, every call was scored by an LLM judge that sees only the spoken transcript and the clinic policy.
 
 | Scope | Real failures | Transcript judge caught | Transcript judge missed | False alarms on passing calls |

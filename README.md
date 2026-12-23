@@ -23,7 +23,7 @@ Three agent versions were compared: A (plain instructions), B (told to double-ch
 | Minimum slice: scenario → call → trace → evaluation → inspectable result | Any square on the dashboard opens one. Example: `/traces/run_20261222_221120_baseline_lossy__sched_book_fails__t1` (tabs: test case, the call, why it scored this way) |
 | Part 1: workflows, scenario dataset, ground truth | [src/lib/scenarios.ts](src/lib/scenarios.ts), the Test cases page, "Ground truth" and "Scenarios" below |
 | Part 2: harness | [src/lib/harness.ts](src/lib/harness.ts), [sim.ts](src/lib/sim.ts), [world.ts](src/lib/world.ts); "What is real, mocked and omitted" below; limits in FINDINGS section 6 |
-| Part 3: metrics; human labels to automated judge | [docs/METRICS.md](docs/METRICS.md); judge prompts in [src/lib/evaluators/judges.ts](src/lib/evaluators/judges.ts) (every version kept); labels and each judge's verdict on them in [data/human-labels.csv](data/human-labels.csv); comparison on the Grader accuracy page and FINDINGS section 4 |
+| Part 3: metrics; human labels to automated judge | [docs/METRICS.md](docs/METRICS.md); judge prompts in [src/lib/evaluators/judges.ts](src/lib/evaluators/judges.ts) (every version kept); labels and each judge's verdict on them in [data/human-labels.csv](data/human-labels.csv); comparison on the Judge check page and FINDINGS section 4 |
 | Part 4: the application | `npm run dev`; pages listed under "The application" |
 | Part 5: experiment | FINDINGS sections 1 to 3; numbers in [docs/RESULTS.md](docs/RESULTS.md); the Dashboard and Compare pages |
 | Part 6: product recommendation | FINDINGS section 5 |
@@ -66,7 +66,7 @@ The app uses plain names for the four scored metrics: **Did the job** (outcome),
 | `/compare?a=&b=` | Compare | What changed between two runs, and which test cases regressed? |
 | `/scenarios` | Test cases | The dataset: goals, policy, acceptable outcomes, scripted lines, injected faults. |
 | `/label` | Label | Blind hand-labeling queue (no evaluator output shown). |
-| `/calibration` | Grader accuracy | How do the LLM judges compare with the hand labels, and the transcript-only judge with the state check? |
+| `/calibration` | Judge check | How often does the AI judge give the same answer as my hand labels? (The transcript-only grader comparison is in FINDINGS section 2 and on each call's "Why it scored this way" tab.) |
 
 A good first click: on Compare, pick "Agent A, broken tools" against "Agent B, broken tools", then open a "Booking service is down" call from each: the booking fails but the tool reports "ok".
 

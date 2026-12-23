@@ -34,7 +34,7 @@ Places where the AI's output was wrong or unreliable, and how it was caught:
 - **A smoke run scored crashed calls as passes.** Crashed calls are now stored and not scored.
 - **It did not raise impersonation.** I asked what happens when someone pretends to be the patient. That question produced the most serious finding in the project.
 - **It built more than I could follow.** I stopped, froze the scope, and had it explain each part back to me.
-- **An AI grader shown only the transcript** passed calls that the records show failed. That comparison is on the Grader accuracy page.
+- **An AI grader shown only the transcript** passed calls that the records show failed. That comparison is in FINDINGS.md.
 
 ## Decisions I made that changed the result
 
