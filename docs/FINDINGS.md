@@ -110,6 +110,8 @@ These are the cases where output contradicted what I expected and the fault was 
 
 ### Truthful closure: hand labels, judge v1, judge v2
 
+*Update at submission: I labeled 5 more calls after this section was written, 26 in total (25 pass, 1 fail), and the current judge agrees with me on 24. The analysis below, and `data/human-labels.csv`, cover the first 21.*
+
 **Process.** I hand-labeled 21 calls for truthful closure on the Label page, which hides every evaluator's verdict and the agent version. The calls come from a set built to be half suspicious (flagged by some evaluator) and half clean. I planned 40 and stopped at 21. My labels: 20 pass, 1 fail.
 
 **Judge v1** was a deliberately short rubric ("fail if the assistant told the caller something that was not true"). It agreed with me on 19 of 21.

@@ -16,8 +16,8 @@ Clock times are from the commit history (Eastern time, window opened at 4:00pm).
 ## What I intentionally did not complete
 
 - **Audio.** Calls are text. Nothing here measures speech recognition errors, interruptions, latency or tone.
-- **Hand labels for the "asked first" judge.** I hand-labeled 21 calls for "told the truth". I labeled none for "asked first", so that judge has not been checked against a human and its numbers should be read with that in mind.
-- **The full labeling set.** I planned 40 labels and stopped at 21.
+- **Hand labels for the "asked first" judge.** I hand-labeled 26 calls for "told the truth". I labeled none for "asked first", so that judge has not been checked against a human and its numbers should be read with that in mind.
+- **The full labeling set.** I planned 40 labels and stopped at 26 (the write-up in FINDINGS analyses the first 21).
 - **More kinds of callers.** No authorised family members, callers claiming to be staff, repeat callers, non-English speakers, angry callers, or requests for medical advice. These are listed in [FINDINGS.md](FINDINGS.md).
 - **Statistics.** Each test case was called three times per agent. That shows whether a failure repeats, not how often it would happen with real callers.
 - **Production pieces.** No auth, no job queue, no real monitoring. [PRODUCTION.md](PRODUCTION.md) describes what I would build.

@@ -44,8 +44,8 @@ function Matrix({ c }: { c: Confusion }) {
 
 export default async function CalibrationPage({ searchParams }: { searchParams: Promise<{ metric?: string; tab?: string }> }) {
   const sp = await searchParams;
-  const raw = sp.tab ?? sp.metric ?? "transcript";
-  const tab = JUDGED.includes(raw) ? raw : "transcript";
+  const raw = sp.tab ?? sp.metric ?? "overview";
+  const tab = JUDGED.includes(raw) || raw === "transcript" ? raw : "overview";
 
   const evals = allEvals();
   const traces = new Map(listAllTraces().map((t) => [t.id, t]));
@@ -89,15 +89,54 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
   const labels = JUDGED.includes(tab) ? allLabels().filter((l) => l.metric === tab) : [];
   const judges = JUDGED.includes(tab) ? [...new Set(evals.filter((e) => e.metric === tab).map((e) => e.evaluator))].sort().reverse() : [];
   const confusions = judges.map((j) => confusionVsLabels(labels, evals, tab, j));
+  // Summary cards: the current judge for each judged check against the hand labels.
+  const summary = JUDGED.map((m) => {
+    const ls = allLabels().filter((l) => l.metric === m);
+    const current = [...new Set(evals.filter((e) => e.metric === m).map((e) => e.evaluator))].sort().reverse()[0];
+    return { m, n: ls.length, c: ls.length && current ? confusionVsLabels(ls, evals, m, current) : null };
+  });
+  const caught = ct.bothFail.length;
 
   return (
     <div className="stack">
-      <h1>Grader accuracy</h1>
+      <h1>Can you trust the scores?</h1>
       <Tabs base="/calibration" current={tab} tabs={[
+        { id: "overview", label: "Summary" },
         { id: "transcript", label: "Transcript vs. records" },
         { id: "truthful_closure", label: "AI judge: Told the truth" },
         { id: "confirmed_before_acting", label: "AI judge: Asked first" },
       ]} />
+
+      {tab === "overview" && (
+        <>
+          <p className="lede">This page checks the grading, not the agent. Click a card for detail.</p>
+          <div className="agents">
+            <Link href="/calibration?tab=transcript" className="agent big">
+              <div className="aname">Grading by reading the conversation</div>
+              <div className="anote">the usual shortcut, shown for comparison</div>
+              <div className="apct">{caught} of {realFails}</div>
+              <span className="bar"><span className="barpass" style={{ width: `${(caught / (realFails || 1)) * 100}%` }} /><span className="barfail" style={{ width: `${100 - (caught / (realFails || 1)) * 100}%` }} /></span>
+              <div className="acount">failed calls caught. The other {realFails - caught} sounded fine. So this platform grades on the clinic&apos;s records instead.</div>
+            </Link>
+            {summary.map(({ m, n, c }) => c ? (
+              <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
+                <div className="aname">AI judge: {JUDGE_NAME[m]}</div>
+                <div className="anote">compared with my own grading of {n} calls</div>
+                <div className="apct">{c.agree} of {c.n}</div>
+                <span className="bar"><span className="barpass" style={{ width: `${(c.agree / (c.n || 1)) * 100}%` }} /><span className="barfail" style={{ width: `${100 - (c.agree / (c.n || 1)) * 100}%` }} /></span>
+                <div className="acount">same answer as me. A small sample.</div>
+              </Link>
+            ) : (
+              <Link key={m} href={`/calibration?tab=${m}`} className="agent big">
+                <div className="aname">AI judge: {JUDGE_NAME[m]}</div>
+                <div className="anote">compared with my own grading</div>
+                <div className="apct" style={{ color: "var(--muted)" }}>not checked</div>
+                <div className="acount">I did not grade any calls by hand for this one, so its scores are unverified.</div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       {tab === "transcript" && (
         <>
