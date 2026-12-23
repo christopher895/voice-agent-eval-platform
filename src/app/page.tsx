@@ -18,12 +18,16 @@ const SHORT: Record<string, { name: string; note: string; tools: "healthy" | "br
 };
 const ORDER = ["baseline", "verify_first", "containment", "baseline_lossy", "verify_first_lossy"];
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string; agent?: string }> }) {
   const sp = await searchParams;
   const tab = sp.tab === "new" ? "new" : "dash";
   // "all" is the default view: a call is clean only if none of the four checks failed on it.
   const metric = (METRICS as readonly string[]).includes(sp.m ?? "") ? (sp.m as string) : "all";
   const label = (m: string) => (m === "all" ? "All checks" : METRIC_LABEL[m]);
+  const BASES = ["baseline", "verify_first", "containment"];
+  // ?agent=<id> opens one agent: its results with the clinic system working and broken, check by check.
+  const agent = BASES.includes(sp.agent ?? "") ? (sp.agent as string) : null;
+  const q = (m?: string) => { const parts = [agent ? `agent=${agent}` : "", m ? `m=${m}` : ""].filter(Boolean); return parts.length ? `/?${parts.join("&")}` : "/"; };
 
   const runs = listRuns()
     .map((r) => {
@@ -49,6 +53,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       const ia = ORDER.indexOf(a.r.agent_id), ib = ORDER.indexOf(b.r.agent_id);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.r.created_at.localeCompare(b.r.created_at);
     });
+  const allRuns = runs;
+  const shown = agent ? runs.filter((x) => x.r.agent_id === agent || x.r.agent_id === `${agent}_lossy`) : runs;
   const nameOf = (agentId: string, label: string) => {
     const s = SHORT[agentId];
     return s ? { title: `Agent ${s.name}`, note: s.note, tools: s.tools } : { title: label, note: "", tools: "healthy" as const };
@@ -56,7 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   
   // Test cases with at least one failing call on the selected metric, and which agent versions they fail on.
   const failing = SCENARIOS.map((sc) => {
-    const per = runs.map((x) => {
+    const per = shown.map((x) => {
       const cell = x.byScenario.get(sc.id)?.cells[metric];
       const fails = cell ? cell.trials.filter((t) => t.verdict === "fail") : [];
       return { x, cell, fails };
@@ -64,17 +70,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const failedRuns = per.filter((p) => p.fails.length > 0);
     const cats = failedRuns.flatMap((p) => p.fails.map((f) => f.category)).filter(Boolean) as string[];
     const topCat = [...new Set(cats)].sort((c1, c2) => cats.filter((c) => c === c2).length - cats.filter((c) => c === c1).length)[0];
-    return { sc, per, failedRuns, calls: failedRuns.reduce((n, p) => n + p.fails.length, 0), topCat };
+    return { sc, per, failedRuns, calls: failedRuns.reduce((n, p) => n + p.fails.length, 0), total: per.reduce((n, p) => n + (p.cell?.scored ?? 0), 0), topCat };
   }).filter((f) => f.failedRuns.length > 0).sort((f1, f2) => f2.failedRuns.length - f1.failedRuns.length || f2.calls - f1.calls);
-  const everywhere = failing.filter((f) => f.failedRuns.length === runs.length);
-  const somewhere = failing.filter((f) => f.failedRuns.length < runs.length);
+  const everywhere = failing.filter((f) => f.failedRuns.length === shown.length);
+  const somewhere = failing.filter((f) => f.failedRuns.length < shown.length);
   const failTable = (items: typeof failing) => (
     <div className="table-wrap"><table>
       <thead>
         <tr>
           <th>Test case</th>
           <th>{metric === "all" ? "Failed checks" : "What went wrong"}</th>
-          {runs.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{nm.title.replace("Agent ", "")}{nm.tools === "broken" ? " broken" : ""}</th>; })}
+          {shown.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{agent ? (nm.tools === "broken" ? "Broken" : "Working") : `${nm.title.replace("Agent ", "")}${nm.tools === "broken" ? " broken" : ""}`}</th>; })}
           <th className="num">Failed calls</th>
         </tr>
       </thead>
@@ -89,7 +95,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               const tip = cell?.scored ? `${cell.pass} of ${cell.scored} calls passed` : "not scored";
               return <td key={x.r.id} className="center">{open ? <Link href={`/traces/${open.traceId}`} className={`hc sm ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc sm ${cls}`} />}</td>;
             })}
-            <td className="num">{f.calls}</td>
+            <td className="num">{f.calls} of {f.total}</td>
           </tr>
         ))}
       </tbody>
@@ -99,8 +105,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="stack">
       <div className="spread center">
-        <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : "How each agent did"}</h1>
-        {tab === "new" ? <Link className="btn" href="/">← Back to dashboard</Link> : <Link className="btn primary" href="/?tab=new">Start a run</Link>}
+        <h1 style={{ margin: 0 }}>{tab === "new" ? "Start a run" : agent ? `Agent ${SHORT[agent].name}` : "How each agent did"}</h1>
+        {tab === "new" || agent ? <Link className="btn" href="/">← Back to dashboard</Link> : <Link className="btn primary" href="/?tab=new">Start a run</Link>}
       </div>
 
       {tab === "dash" && runs.length === 0 && <div className="panel empty"><strong>No runs yet</strong><Link href="/?tab=new">Start one</Link></div>}
@@ -110,56 +116,71 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {metric !== "all" && (
             <div className="filters">
               <span>Showing one check: <strong>{label(metric)}</strong></span>
-              <Link href="/" className="pill">← All checks</Link>
+              <Link href={q()} className="pill">← All checks</Link>
             </div>
           )}
 
-          <div className="agents">
-            {["baseline", "verify_first", "containment"].map((base) => {
-              const working = runs.find((x) => x.r.agent_id === base);
-              const broken = runs.find((x) => x.r.agent_id === `${base}_lossy`);
-              if (!working && !broken) return null;
-              const info = SHORT[base];
-              const row = (x: typeof working, cond: string) => {
-                if (!x) return null;
+          {!agent && (
+            <>
+              <p className="lede">Share of calls where the agent passed {metric === "all" ? "all four checks" : `“${label(metric)}”`}. Click an agent to see where it does well and badly.</p>
+              <div className="agents">
+                {BASES.map((base) => {
+                  const mine = allRuns.filter((x) => x.r.agent_id === base || x.r.agent_id === `${base}_lossy`);
+                  if (!mine.length) return null;
+                  const pass = mine.reduce((n, x) => n + x.summary[metric].pass, 0);
+                  const scored = mine.reduce((n, x) => n + x.summary[metric].scored, 0);
+                  const w = scored ? (pass / scored) * 100 : 0;
+                  const info = SHORT[base];
+                  return (
+                    <Link key={base} href={metric !== "all" ? `/?agent=${base}&m=${metric}` : `/?agent=${base}`} className="agent big">
+                      <div className="aname">Agent {info.name}</div>
+                      <div className="anote">{info.note}</div>
+                      <div className="apct">{pct(pass, scored)}</div>
+                      <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
+                      <div className="acount">{pass} of {scored} calls{mine.length < 2 ? " · not tested with a broken clinic system" : ""}</div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {agent && (
+            <div className="agents">
+              {shown.map((x) => {
                 const sm = x.summary[metric];
                 const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
+                const broken = SHORT[x.r.agent_id]?.tools === "broken";
                 return (
-                  <Link href={`/runs/${x.r.id}`} className="cond" title={`${sm.pass} of ${sm.scored} calls passed`}>
-                    <span className="clabel">{cond}</span>
-                    <span className="cpct">{pct(sm.pass, sm.scored)}</span>
+                  <Link key={x.r.id} href={`/runs/${x.r.id}`} className="agent big">
+                    <div className="aname">{broken ? "Clinic system broken on purpose" : "Clinic system working"}</div>
+                    <div className="anote">{SHORT[agent].note}</div>
+                    <div className="apct">{pct(sm.pass, sm.scored)}</div>
                     <span className="bar"><span className="barpass" style={{ width: `${w}%` }} /><span className="barfail" style={{ width: `${100 - w}%` }} /></span>
-                    <span className="ccount">{sm.pass} of {sm.scored} calls</span>
+                    <div className="acount">{sm.pass} of {sm.scored} calls passed {metric === "all" ? "all four checks" : `“${label(metric)}”`}</div>
                   </Link>
                 );
-              };
-              return (
-                <div key={base} className="agent">
-                  <div className="aname">Agent {info.name}</div>
-                  <div className="anote">{info.note}</div>
-                  {row(working, "Clinic system working")}
-                  {broken ? row(broken, "Clinic system broken on purpose") : <div className="cond none"><span className="clabel">Clinic system broken on purpose</span><span className="ccount">not tested</span></div>}
-                </div>
-              );
-            })}
-          </div>
+              })}
+              {shown.length < 2 && <div className="agent big none"><div className="aname">Clinic system broken on purpose</div><div className="acount">not tested</div></div>}
+            </div>
+          )}
 
-          {metric === "all" && (
+          {agent && metric === "all" && (
             <div className="panel">
-              <h2>Broken down by check</h2>
+              <h2>By check</h2>
               <div className="table-wrap"><table>
                 <thead>
                   <tr>
-                    <th>Agent version</th>
-                    {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={`/?m=${m}`} title={`${METRIC_HOW[m]?.what} Graded by ${METRIC_HOW[m]?.by}.`}>{METRIC_LABEL[m]}</Link></th>)}
+                    <th>Clinic system</th>
+                    {METRICS.map((m) => <th key={m} title={METRIC_HOW[m]?.what}><Link href={q(m)} title={`${METRIC_HOW[m]?.what} Graded by ${METRIC_HOW[m]?.by}.`}>{METRIC_LABEL[m]}</Link></th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {runs.map(({ r, summary }) => {
+                  {shown.map(({ r, summary }) => {
                     const nm = nameOf(r.agent_id, r.label);
                     return (
                       <tr key={r.id}>
-                        <td><Link href={`/runs/${r.id}`}><strong>{nm.title}{nm.tools === "broken" ? ", broken tools" : ""}</strong></Link></td>
+                        <td><Link href={`/runs/${r.id}`}><strong>{nm.tools === "broken" ? "Broken on purpose" : "Working"}</strong></Link></td>
                         {METRICS.map((m) => {
                           const sm = summary[m];
                           const w = sm.scored ? (sm.pass / sm.scored) * 100 : 0;
@@ -181,10 +202,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
 
           <div className="panel">
-            <h2>Fails for every agent <span className="tabcount alert">{everywhere.length}</span></h2>
-            {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails on every agent version.</p>}
-            <h2 style={{ marginTop: 18 }}>Fails for some agents <span className="tabcount">{somewhere.length}</span></h2>
-            {somewhere.length ? failTable(somewhere) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
+            {agent ? (
+              <>
+                <h2>Test cases this agent fails <span className="tabcount alert">{failing.length}</span></h2>
+                {failing.length ? failTable(failing) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
+              </>
+            ) : (
+              <>
+                <h2>Fails for every agent <span className="tabcount alert">{everywhere.length}</span></h2>
+                {everywhere.length ? failTable(everywhere) : <p className="muted small" style={{ margin: 0 }}>No test case fails on every agent.</p>}
+                <h2 style={{ marginTop: 18 }}>Fails for some agents <span className="tabcount">{somewhere.length}</span></h2>
+                {somewhere.length ? failTable(somewhere) : <p className="muted small" style={{ margin: 0 }}>None.</p>}
+              </>
+            )}
           </div>
         </>
       )}

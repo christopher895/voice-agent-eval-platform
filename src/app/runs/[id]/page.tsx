@@ -2,11 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { evalsForRun, getRun, listTraces, METRICS, overridesForRun } from "@/lib/db";
 import { buildGrid, failurePatterns, fmtStamp, groupByWorkflow, METRIC_HOW, METRIC_LABEL, METRIC_QUESTION, pct, runName, summarize } from "@/lib/view";
+import { SCENARIOS } from "@/lib/scenarios";
 import { CellView, Icon, KindBadge, Legend, StatusBadge, Tabs } from "../../components";
 
 export const dynamic = "force-dynamic";
 
 type SP = { kind?: string; failing?: string; tab?: string };
+
+const titleOf = (id: string) => SCENARIOS.find((s) => s.id === id)?.title ?? id;
 
 export default async function RunPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params;
@@ -65,7 +68,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
         current={tab}
         tabs={[
           { id: "scenarios", label: "Test cases", count: grid.length },
-          { id: "failures", label: "What went wrong", count: failingScenarios, alert: failingScenarios > 0 },
+          { id: "failures", label: "What went wrong", alert: failingScenarios > 0 },
           { id: "prompt", label: "Agent instructions" },
         ]}
       />
@@ -132,8 +135,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                     <td className="num">{p.count}</td>
                     <td>
                       <div className="link-list">
-                        {p.examples.slice(0, 4).map((e) => <Link key={e.traceId} href={`/traces/${e.traceId}`} className="mono">{e.scenarioId} t{e.trial}</Link>)}
-                        {p.examples.length > 4 ? <span className="muted">+{p.examples.length - 4}</span> : null}
+                        {p.examples.slice(0, 4).map((e) => <Link key={e.traceId} href={`/traces/${e.traceId}`} >{titleOf(e.scenarioId)}, call {e.trial}</Link>)}
+                        {p.examples.length > 4 ? <span className="muted">+{p.examples.length - 4} more</span> : null}
                       </div>
                     </td>
                   </tr>

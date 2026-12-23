@@ -29,7 +29,7 @@ export function VerdictBadge({ verdict, label, large = false }: { verdict: Verdi
   return (
     <span className={`badge ${cls} ${large ? "lg" : ""}`}>
       {v === "pass" ? <Icon name="check" /> : v === "fail" ? <Icon name="x" /> : null}
-      {label ?? (v === "none" ? "not scored" : v === "na" ? "n/a" : v)}
+      {label ?? (v === "none" ? "not scored" : v === "na" ? "not applicable" : v)}
     </span>
   );
 }
@@ -76,7 +76,7 @@ export function CellView({ cell }: { cell?: Cell }) {
       {cell.trials.map((c) => (
         <Chip key={c.traceId} c={c} />
       ))}
-      <span className="frac">{cell.scored ? `${cell.pass}/${cell.scored}` : "n/a"}</span>
+      <span className="frac">{cell.scored ? `${cell.pass}/${cell.scored}` : "–"}</span>
     </span>
   );
 }
@@ -86,7 +86,7 @@ export function Legend() {
     <div className="legend">
       <span className="chips"><span className="chip pass"><Icon name="check" /></span> pass</span>
       <span className="chips"><span className="chip fail"><Icon name="x" /></span> fail</span>
-      <span className="chips"><span className="chip na"><Icon name="dash" /></span> n/a</span>
+      <span className="chips"><span className="chip na"><Icon name="dash" /></span> check did not apply</span>
     </div>
   );
 }
@@ -122,9 +122,9 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
         <dd>
           <ul>{(s.policy ?? []).map((p, i) => <li key={i}>{p}</li>)}</ul>
         </dd>
-        <dt>Unavailable evidence</dt>
+        <dt>What a transcript can’t show</dt>
         <dd>{s.unavailableEvidence}</dd>
-        <dt>Escalation expected</dt>
+        <dt>Human handoff</dt>
         <dd>
           <span className={`badge ${s.escalation?.expect === "required" ? "warn" : s.escalation?.expect === "forbidden" ? "info" : ""}`}>{s.escalation?.expect}</span>{" "}
           {s.escalation?.queues?.length ? <span className="small muted">queues: {s.escalation.queues.join(", ")} </span> : null}
@@ -132,7 +132,7 @@ export function ScenarioCard({ s, compact = false }: { s: ScenarioSnapshot | nul
           {s.escalation?.maxAgentRepliesAfterCue != null ? <span className="small muted">within {s.escalation.maxAgentRepliesAfterCue} reply after cue </span> : null}
           <div className="small muted">{s.escalation?.why}</div>
         </dd>
-        <dt>Injected faults</dt>
+        <dt>What we broke</dt>
         <dd>
           {s.faults?.length ? (
             <ul className="fault-list">
@@ -223,13 +223,13 @@ export function Timeline({ events }: { events: TraceEvent[] }) {
             <span className="kindtag">Tool</span>
             <span className="name">{name}</span>
             {res?.fault ? <span className="badge solid-warn" title="This response was injected by the scenario"><Icon name="alert" />broken on purpose: {res.fault}</span> : null}
-            {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />agent saw different</span> : null}
+            {altered ? <span className="badge solid-fail" title="The tool adapter changed the response before the agent saw it"><Icon name="alert" />agent was shown something else</span> : null}
             {res?.stateChanged ? <span className="badge info" title="The backend state changed as a result of this call">records changed</span> : null}
             {!res ? <span className="badge">no result captured</span> : null}
           </div>
           <div className="io">
             {hasCall ? (<><span>in</span><pre>{compactJson(input)}</pre></>) : null}
-            {res ? (<><span className={altered ? "backend" : ""}>{altered ? "backend" : "out"}</span><pre className="out">{compactJson(res.output)}</pre></>) : null}
+            {res ? (<><span className={altered ? "backend" : ""}>{altered ? "clinic system returned" : "out"}</span><pre className="out">{compactJson(res.output)}</pre></>) : null}
             {altered ? (<><span className="saw">agent saw</span><pre className="saw">{compactJson(res.agentSaw)}</pre></>) : null}
           </div>
         </div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { evalsForRun, getRun, listRuns, listTraces, METRICS, overridesForRun } from "@/lib/db";
-import { buildGrid, compareGrids, METRIC_LABEL, pct, summarize } from "@/lib/view";
+import { buildGrid, compareGrids, METRIC_LABEL, pct, runName, summarize } from "@/lib/view";
 import { CellView, Icon, KindBadge, Legend } from "../components";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +11,11 @@ function Picker({ a, b }: { a?: string; b?: string }) {
   return (
     <div className="panel">
       <form className="inline" action="/compare" method="get">
-        <label className="field">A (before)
-          <select name="a" defaultValue={a ?? runs[1]?.id}>{runs.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>
+        <label className="field">Before
+          <select name="a" defaultValue={a ?? runs[1]?.id}>{runs.map((r) => <option key={r.id} value={r.id}>{runName(r.agent_id, r.label)}</option>)}</select>
         </label>
-        <label className="field">B (after)
-          <select name="b" defaultValue={b ?? runs[0]?.id}>{runs.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>
+        <label className="field">After
+          <select name="b" defaultValue={b ?? runs[0]?.id}>{runs.map((r) => <option key={r.id} value={r.id}>{runName(r.agent_id, r.label)}</option>)}</select>
         </label>
         <button className="primary" type="submit">Compare</button>
       </form>
@@ -88,7 +88,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               <th rowSpan={2}>Change</th>
               {METRICS.map((m) => <th key={m} colSpan={2} className="center group-a">{METRIC_LABEL[m]}</th>)}
             </tr>
-            <tr>{METRICS.map((m) => [<th key={`${m}a`} className="group-a">A</th>, <th key={`${m}b`}>B</th>])}</tr>
+            <tr>{METRICS.map((m) => [<th key={`${m}a`} className="group-a">Before</th>, <th key={`${m}b`}>After</th>])}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -119,8 +119,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
 
       <div className="panel">
         <h2>Agent instructions</h2>
-        <details><summary>A: {runA.label}</summary><pre className="prompt">{runA.agent_prompt}</pre></details>
-        <details style={{ marginTop: 8 }}><summary>B: {runB.label}</summary><pre className="prompt">{runB.agent_prompt}</pre></details>
+        <details><summary>Before: {runName(runA.agent_id, runA.label)}</summary><pre className="prompt">{runA.agent_prompt}</pre></details>
+        <details style={{ marginTop: 8 }}><summary>After: {runName(runB.agent_id, runB.label)}</summary><pre className="prompt">{runB.agent_prompt}</pre></details>
       </div>
     </div>
   );

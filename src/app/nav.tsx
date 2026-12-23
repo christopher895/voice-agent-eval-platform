@@ -8,7 +8,7 @@ const LINKS: { href: string; label: string; match: string[] }[] = [
   { href: "/compare", label: "Compare", match: ["/compare"] },
   { href: "/scenarios", label: "Test cases", match: ["/scenarios"] },
   { href: "/label", label: "Label", match: ["/label"] },
-  { href: "/calibration", label: "Judge accuracy", match: ["/calibration"] },
+  { href: "/calibration", label: "Grader accuracy", match: ["/calibration"] },
 ];
 
 export function Nav() {

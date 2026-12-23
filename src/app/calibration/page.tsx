@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { allEvals, allLabels, listAllTraces, listRuns } from "@/lib/db";
 import { getScenario } from "@/lib/scenarios";
-import { confusionVsLabels, crossTab, type Confusion } from "@/lib/view";
+import { confusionVsLabels, crossTab, runName, type Confusion } from "@/lib/view";
 import { Tabs, VerdictBadge } from "../components";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
   const evals = allEvals();
   const traces = new Map(listAllTraces().map((t) => [t.id, t]));
-  const runLabels = new Map(listRuns().map((r) => [r.id, r.label]));
+  const runLabels = new Map(listRuns().map((r) => [r.id, runName(r.agent_id, r.label)]));
   const title = (scenarioId: string) => { try { return getScenario(scenarioId).title; } catch { return scenarioId; } };
   const callLink = (id: string) => {
     const t = traces.get(id);
@@ -92,7 +92,7 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
 
   return (
     <div className="stack">
-      <h1>Can the graders be trusted?</h1>
+      <h1>Grader accuracy: can the graders be trusted?</h1>
       <Tabs base="/calibration" current={tab} tabs={[
         { id: "transcript", label: "Reading the transcript vs. checking the records" },
         { id: "truthful_closure", label: "AI judge vs. my labels: Told the truth" },
@@ -105,11 +105,11 @@ export default async function CalibrationPage({ searchParams }: { searchParams: 
             The common way to grade a call is to have an AI read the transcript. I ran that grader on all {ct.n} calls and compared it with what the clinic records show actually happened.
           </p>
           <div className="panel">
-            <h2>Of the {realFails} calls that really failed, how many did the transcript reader catch?</h2>
+            <h2>Of the {realFails} calls that failed “Did the job”, how many did the transcript reader catch?</h2>
             <Split good={ct.bothFail.length} bad={ct.judgePassStateFail.length} goodLabel="caught" badLabel="missed: sounded fine, records say failed" />
           </div>
           <div className="panel">
-            <h2>Of the {realPasses} calls that were really fine, how many did it wrongly flag as failed?</h2>
+            <h2>Of the {realPasses} calls that passed “Did the job”, how many did it wrongly flag as failed?</h2>
             <Split good={ct.bothPass.length} bad={ct.judgeFailStatePass.length} goodLabel="correctly passed" badLabel="wrongly flagged" />
           </div>
           {ct.judgePassStateFail.length > 0 && (

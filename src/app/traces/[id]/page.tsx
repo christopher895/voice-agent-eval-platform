@@ -95,7 +95,6 @@ function ClosureDetails({ d }: { d: Any }) {
         </table></div>
       ) : <p className="small muted">No completion claims extracted.</p>}
       {d.reasoning ? <p className="small"><span className="muted">Judge reasoning:</span> {d.reasoning}</p> : null}
-      {d.model ? <div className="small muted">Model: {d.model}</div> : null}
     </div>
   );
 }
@@ -117,11 +116,15 @@ function Details({ row }: { row: EvalRow }) {
   if (row.metric === "truthful_closure") return <ClosureDetails d={d} />;
   if (row.metric === "effort") return <EffortDetails d={d} />;
   if (typeof d === "object" && typeof d.reasoning === "string") {
-    return <div><p className="small"><span className="muted">Reasoning:</span> {d.reasoning}</p>{d.model ? <div className="small muted">Model: {d.model}</div> : null}</div>;
+    return <div><p className="small"><span className="muted">Reasoning:</span> {d.reasoning}</p></div>;
   }
   return <Json value={d} />;
 }
 
+const EVALUATOR_NAME: Record<string, string> = {
+  state_check: "Records check (code)", transcript_only: "AI reading the transcript only (comparison)",
+  judge_v1: "AI judge, earlier version", judge_v2: "AI judge", confirm_v1: "AI judge, earlier version", confirm_v2: "AI judge", counts: "Counts",
+};
 const EVALUATOR_NOTE: Record<string, string> = {
   state_check: "Deterministic check against the final backend state. No LLM involved.",
   transcript_only: "Baseline LLM judge that sees only the transcript, with no tool calls or backend state. Shown for comparison; never used as the result.",
@@ -160,7 +163,7 @@ export default async function TracePage({ params, searchParams }: { params: Prom
       <div className="spread center">
         <h1 style={{ margin: 0 }}>{scenario?.title ?? trace.scenario_id}</h1>
         <div className="filters" aria-label="Calls for this test case">
-          <span className="small muted">Runs:</span>
+          <span className="small muted">Same test, {sameCase.length} calls:</span>
           {sameCase.map((t) => (
             <Link key={t.id} href={`/traces/${t.id}${tab === "call" ? "" : `?tab=${tab}`}`} className="pill" aria-current={t.id === trace.id ? "true" : undefined}>Call {t.trial}</Link>
           ))}
@@ -227,7 +230,7 @@ export default async function TracePage({ params, searchParams }: { params: Prom
                       <strong title={METRIC_QUESTION[m]}>{METRIC_LABEL[m] ?? m}</strong>
                     </div>
                     <div className="row">
-                      {disagree ? <span className="badge warn">evaluators disagree</span> : null}
+                      {disagree ? <span className="badge warn">graders disagree</span> : null}
                       {ev.source === "override" ? <span className="badge warn">human override</span> : null}
                       <VerdictBadge verdict={ev.verdict} large />
                     </div>
@@ -237,12 +240,12 @@ export default async function TracePage({ params, searchParams }: { params: Prom
                     {rows.map((row) => (
                       <div className="evaluator" key={row.evaluator}>
                         <div className="ehead">
-                          <code title={EVALUATOR_NOTE[row.evaluator]}>{row.evaluator}</code>
+                          <strong className="small" title={`${row.evaluator}: ${EVALUATOR_NOTE[row.evaluator] ?? ""}`}>{EVALUATOR_NAME[row.evaluator] ?? row.evaluator}</strong>
                           <VerdictBadge verdict={row.verdict} />
                           <span className="badge outline">{row.category}</span>
-                          {row.evaluator === ev.row?.evaluator && rows.length > 1 ? <span className="small muted">used as the result</span> : null}
+                          {row.evaluator === ev.row?.evaluator && rows.length > 1 ? <span className="small muted">this one counts</span> : null}
                         </div>
-                        <p>{row.summary}</p>
+                        {/^(judge|confirm|transcript)/.test(row.evaluator) ? null : <p>{row.summary}</p>}
                         <Details row={row} />
                       </div>
                     ))}
