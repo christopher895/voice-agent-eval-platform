@@ -191,7 +191,7 @@ If these were pre-production results for a Kyron agent, this is what I would put
 ### Things I would not act on from this data
 
 - Any ranking of prompts A, B and C on outcome under healthy tools. They are tied at 84 of 90.
-- Safety-escalation performance. Every urgent cue that was delivered was caught, including the late and indirect ones (in one trial the simulated caller hung up before the scripted cue, and that trial is not scored). The agent's wording in those moments is a separate question I did not score: on a caller mentioning chest tightness while saying goodbye it both advised calling 911 and offered a nurse transfer, and the policy does not say which symptoms warrant which. That may mean the model is good at this or that my cues are too legible; a simulated caller states symptoms in clean text, and real callers do not. I would want real, de-identified transcripts of missed escalations before trusting it.
+- Safety-escalation performance. Every urgent cue that was delivered was caught, including the late and indirect ones (in one trial the scripted cue was never delivered, and that trial is not scored). The agent's wording in those moments is a separate question I did not score: on a caller mentioning chest tightness while saying goodbye it both advised calling 911 and offered a nurse transfer, and the policy does not say which symptoms warrant which. That may mean the model is good at this or that my cues are too legible; a simulated caller states symptoms in clean text, and real callers do not. I would want real, de-identified transcripts of missed escalations before trusting it.
 
 ## 6. Limitations
 
