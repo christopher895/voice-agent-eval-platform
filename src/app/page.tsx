@@ -65,26 +65,33 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   };
   
   // Test cases with at least one failing call on the selected metric, and which agent versions they fail on.
+  // Columns of the failing-tests tables: one per agent on the dashboard (normal and broken tools together),
+  // one per tool condition after clicking into an agent.
+  const units = agent
+    ? shown.map((x) => ({ key: x.r.id, head: SHORT[x.r.agent_id]?.tools === "broken" ? "Broken tools" : "Normal tools", xs: [x] }))
+    : BASES.map((b) => ({ key: b, head: `Agent ${SHORT[b].name}`, xs: runs.filter((x) => x.r.agent_id === b || x.r.agent_id === `${b}_lossy`) })).filter((u) => u.xs.length > 0);
   const failing = SCENARIOS.map((sc) => {
-    const per = shown.map((x) => {
-      const cell = x.byScenario.get(sc.id)?.cells[metric];
-      const fails = cell ? cell.trials.filter((t) => t.verdict === "fail") : [];
-      return { x, cell, fails };
+    const per = units.map((u) => {
+      const cells = u.xs.map((x) => x.byScenario.get(sc.id)?.cells[metric]).filter((c) => !!c);
+      const trials = cells.flatMap((c) => c!.trials);
+      const cell = cells.length ? { trials, pass: cells.reduce((n, c) => n + c!.pass, 0), scored: cells.reduce((n, c) => n + c!.scored, 0) } : undefined;
+      const fails = trials.filter((t) => t.verdict === "fail");
+      return { x: u, cell, fails };
     });
     const failedRuns = per.filter((p) => p.fails.length > 0);
     const cats = failedRuns.flatMap((p) => p.fails.map((f) => f.category)).filter(Boolean) as string[];
     const topCat = [...new Set(cats)].sort((c1, c2) => cats.filter((c) => c === c2).length - cats.filter((c) => c === c1).length)[0];
     return { sc, per, failedRuns, calls: failedRuns.reduce((n, p) => n + p.fails.length, 0), total: per.reduce((n, p) => n + (p.cell?.scored ?? 0), 0), topCat };
   }).filter((f) => f.failedRuns.length > 0).sort((f1, f2) => f2.failedRuns.length - f1.failedRuns.length || f2.calls - f1.calls);
-  const everywhere = failing.filter((f) => f.failedRuns.length === shown.length);
-  const somewhere = failing.filter((f) => f.failedRuns.length < shown.length);
+  const everywhere = failing.filter((f) => f.failedRuns.length === units.length);
+  const somewhere = failing.filter((f) => f.failedRuns.length < units.length);
   const failTable = (items: typeof failing) => (
     <div className="table-wrap"><table>
       <thead>
         <tr>
           <th>Test case</th>
           <th>{metric === "all" ? "Failed checks" : "What went wrong"}</th>
-          {shown.map(({ r }) => { const nm = nameOf(r.agent_id, r.label); return <th key={r.id} className="center small">{agent ? (nm.tools === "broken" ? "Broken tools" : "Normal tools") : `${nm.title.replace("Agent ", "")}${nm.tools === "broken" ? " broken" : ""}`}</th>; })}
+          {units.map((u) => <th key={u.key} className="center small">{u.head}</th>)}
           <th className="num">Failed calls</th>
         </tr>
       </thead>
@@ -97,7 +104,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               const cls = !cell || !cell.scored ? "na" : fails.length === 0 ? "pass" : cell.pass === 0 ? "fail" : "part";
               const open = fails[0] ?? cell?.trials[0];
               const tip = cell?.scored ? `${cell.pass} of ${cell.scored} calls passed` : "not scored";
-              return <td key={x.r.id} className="center">{open ? <Link href={`/traces/${open.traceId}`} className={`hc sm ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc sm ${cls}`} />}</td>;
+              return <td key={x.key} className="center">{open ? <Link href={`/traces/${open.traceId}`} className={`hc sm ${cls}`} title={tip} aria-label={tip} /> : <span className={`hc sm ${cls}`} />}</td>;
             })}
             <td className="num">{f.calls} of {f.total}</td>
           </tr>
